@@ -1,5 +1,5 @@
 {
-  description = "NixOS on Fairphone 5";
+  description = "NixOS on the Xiaomi POCO X3 NFC (surya)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -7,40 +7,37 @@
   };
 
   outputs = {
+    self,
     nixpkgs,
     flake-utils,
     ...
   }: let
+    # Display panels the POCO X3 NFC shipped with.
+    panels = ["huaxing" "tianma"];
+
     nixosModules = rec {
-      # Complete non-graphical Fairphone 5 configuration.
+      # Complete non-graphical POCO X3 NFC configuration.
       minimal = {
         imports = [
           ./modules/audio
           ./modules/bootmac
           ./modules/hardware
+          ./modules/ipa
           ./modules/modem
-          ./modules/qbootctl
           ./modules/sensors
         ];
       };
 
-      # Add the GNOME Mobile desktop to the minimal configuration.
-      gnome-mobile = {
-        imports = [
-          minimal
-          ./modules/gnome-mobile
-        ];
-      };
-
-      # Use `gnome-mobile` as the default module.
-      default = gnome-mobile;
+      # Use `minimal` as the default module.
+      default = minimal;
     };
 
-    # Builds the persistent U-Boot image flashed to an Android `boot` slot.
-    mkUbootImage = pkgs: let
-      uboot = pkgs.uboot-fairphone-fp5 or (pkgs.callPackage ./packages/uboot {});
+    # Builds the U-Boot image flashed to the Android `boot` partition.
+    # The bootloader only accepts a header v2 image with a separate DTB.
+    mkUbootImage = pkgs: panel: let
+      uboot = pkgs.callPackage ./packages/uboot {inherit panel;};
     in
-      pkgs.runCommand "uboot.img" {
+      pkgs.runCommand "uboot-${panel}.img" {
         nativeBuildInputs = with pkgs; [android-tools gzip];
       } ''
         gzip --no-name --stdout "${uboot}/u-boot-nodtb.bin" > u-boot-nodtb.bin.gz
@@ -48,7 +45,7 @@
         mkbootimg \
           --header_version 2 \
           --kernel u-boot-nodtb.bin.gz \
-          --dtb "${uboot}/qcm6490-fairphone-fp5.dtb" \
+          --dtb "${uboot}/sm7150-xiaomi-surya-${panel}.dtb" \
           --base 0x00000000 \
           --kernel_offset 0x00008000 \
           --ramdisk_offset 0x01000000 \
@@ -62,57 +59,36 @@
     # Returns the repart disk image built by the supplied NixOS configuration.
     mkDiskImage = nixosConfig: nixosConfig.config.system.build.image;
   in
-    flake-utils.lib.eachSystem ["aarch64-linux"] (system: let
+    {
+      # Device configurations, one per panel.
+      nixosConfigurations =
+        nixpkgs.lib.genAttrs panels
+        (panel:
+          nixpkgs.lib.nixosSystem {
+            system = "aarch64-linux";
+
+            modules = [
+              nixosModules.minimal
+              ./hosts/minimal
+              {hardware.xiaomi-surya.panel = panel;}
+            ];
+          });
+    }
+    // flake-utils.lib.eachSystem ["aarch64-linux"] (system: let
       # Nixpkgs for building test images.
       exampleConfigPkgs = import nixpkgs {
         inherit system;
 
-        config = {
-          allowUnfree = true;
-          # FIXME: This is needed because of `chatty`, which supports Matrix and therefore
-          # unfortunately includes a dependency on `olm`, which is currently marked as
-          # insecure. This should be removed or fixed ASAP.
-          permittedInsecurePackages = [
-            "olm-3.2.16"
-          ];
-        };
-      };
-
-      # NixOS configurations for building example images for testing.
-      exampleNixosConfigurations = {
-        gnome-mobile = nixpkgs.lib.nixosSystem {
-          inherit system;
-
-          modules = [
-            nixosModules.gnome-mobile
-            ./hosts/gnome-mobile
-          ];
-          pkgs = exampleConfigPkgs;
-        };
-        minimal = nixpkgs.lib.nixosSystem {
-          inherit system;
-
-          modules = [
-            nixosModules.minimal
-            ./hosts/minimal
-          ];
-          pkgs = exampleConfigPkgs;
-        };
+        config.allowUnfree = true;
       };
     in {
-      # Example images built from internal host configs for testing.
-      packages =
-        (nixpkgs.lib.foldlAttrs
-          (acc: name: nixosConfig:
-            acc
-            // {
-              "disk-image-${name}" = mkDiskImage nixosConfig;
-            })
-          {}
-          exampleNixosConfigurations)
-        // {
-          uboot-image = mkUbootImage exampleConfigPkgs;
-        };
+      packages = nixpkgs.lib.listToAttrs (nixpkgs.lib.concatMap (panel: [
+          (nixpkgs.lib.nameValuePair "disk-image-${panel}"
+            (mkDiskImage self.nixosConfigurations.${panel}))
+          (nixpkgs.lib.nameValuePair "uboot-image-${panel}"
+            (mkUbootImage exampleConfigPkgs panel))
+        ])
+        panels);
     })
     // {
       # Reusable library functions.
@@ -125,12 +101,12 @@
 
       # Separate overlays for more custom use cases.
       overlays = let
-        fairphone-fp5 = import ./overlays/fairphone-fp5;
+        xiaomi-surya = import ./overlays/xiaomi-surya;
       in {
-        inherit fairphone-fp5;
+        inherit xiaomi-surya;
 
-        # Export `fairphone-fp5` as the default overlay.
-        default = fairphone-fp5;
+        # Export `xiaomi-surya` as the default overlay.
+        default = xiaomi-surya;
       };
     };
 }

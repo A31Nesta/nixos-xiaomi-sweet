@@ -1,0 +1,26 @@
+arm64: dts: qcom: sm7150-xiaomi: describe Bluetooth as a WCN3990
+
+btqca derives the firmware file name from the controller version, and the
+WCN3990 and WCN3998 paths read different bit ranges out of it. On surya the
+controller reports 0x02140201, which yields crbtfw21.tlv as a 3990 and
+crbtfw01.tlv as a 3998. Only the former exists, in linux-firmware and in the
+vendor blobs, so as a 3998 the firmware request fails and no HCI device is
+registered:
+
+  Bluetooth: hci0: QCA Downloading qca/crbtfw01.tlv
+  bluetooth hci0: Direct firmware load for qca/crbtfw01.tlv failed with error -2
+
+sm7150-google-sunfish.dtsi already describes the same SoC's controller as a
+WCN3990.
+
+--- a/arch/arm64/boot/dts/qcom/sm7150-xiaomi-common.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm7150-xiaomi-common.dtsi
+@@ -901,7 +901,7 @@
+ 	status = "okay";
+ 
+ 	bluetooth: bluetooth {
+-		compatible = "qcom,wcn3998-bt";
++		compatible = "qcom,wcn3990-bt";
+ 
+ 		vddio-supply = <&vreg_pmu_io>;
+ 		vddxo-supply = <&vreg_pmu_xo>;

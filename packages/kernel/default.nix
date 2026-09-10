@@ -7,23 +7,26 @@
   ...
 }: let
   # Note: Keep this in sync with the Makefile in the pinned
-  # https://github.com/sc7280-mainline/linux source.
-  kernelVersion = "7.1.2";
+  # https://github.com/sm7150-mainline/linux source.
+  kernelVersion = "7.1.0-rc3";
 
-  # Kernel source from https://github.com/sc7280-mainline/linux.
+  # The config sets CONFIG_LOCALVERSION="-sm7150".
+  modDirVersion = "${kernelVersion}-sm7150";
+
+  # Kernel source from https://github.com/sm7150-mainline/linux, the tag
+  # postmarketOS builds with the config below.
   kernelSrc = fetchFromGitHub {
-    owner = "sc7280-mainline";
+    owner = "sm7150-mainline";
     repo = "linux";
-    # Note: Update the `kernelVersion` above when updating this revision.
-    rev = "17425f528fe51fef6e86847e92baffab3b78623e";
-    hash = "sha256-Q4mFSrRUS1+RIoPpdTxHr1lg5Ba2H9EPGJB20yOnKT0=";
+    rev = "v7.1_rc3";
+    hash = "sha256-FqXHePn8cAAk3kgM3FmE5ulylLVWNYefKUjXHgJcReU=";
   };
 
-  # Upstream postmarketOS configuration for the SC7280 device, see:
-  # https://gitlab.postmarketos.org/postmarketOS/pmaports/-/blob/main/device/community/linux-postmarketos-qcom-sc7280/config-postmarketos-qcom-sc7280.aarch64.
+  # Upstream postmarketOS configuration for the SM7150 devices, see:
+  # https://gitlab.postmarketos.org/postmarketOS/pmaports/-/blob/main/device/community/linux-postmarketos-qcom-sm7150/config-postmarketos-qcom-sm7150.aarch64.
   pmosConfigFile = builtins.fetchurl {
-    url = "https://gitlab.postmarketos.org/postmarketOS/pmaports/-/raw/c9dbdc23ae775aa5cea8b857c123f1696c04528f/device/community/linux-postmarketos-qcom-sc7280/config-postmarketos-qcom-sc7280.aarch64";
-    sha256 = "1vjffmn4wx6b6yxp7cn80qpzm744n8h5wci5xwxrpf5f17rq9w87";
+    url = "https://gitlab.postmarketos.org/postmarketOS/pmaports/-/raw/8449ea7ef9259aa9d05e285b9db7d2d5bc15fc7e/device/community/linux-postmarketos-qcom-sm7150/config-postmarketos-qcom-sm7150.aarch64";
+    sha256 = "18db77aq2y3x7l9gxffmdaz4bslgfg2qsj5gbqdm7bcf9ri3fr5i";
   };
 
   # Parse enabled module and built-in options in the same format as nixpkgs.
@@ -40,20 +43,8 @@
 
   pmosConfig = parseConfig (builtins.readFile pmosConfigFile);
 
-  # Overrides to the postmarketOS SC7280 base configuration.
+  # Overrides to the postmarketOS SM7150 base configuration.
   configOverrides = {
-    # NixOS compatibility.
-    #
-    # Required by NixOS assertions.
-    DMIID = "y";
-
-    # USB serial console support.
-    #
-    # Enables console output through the USB serial gadget.
-    U_SERIAL_CONSOLE = "y";
-    # Enables the USB serial gadget driver.
-    USB_G_SERIAL = "y";
-
     # NixOS firewall support.
     #
     # Enables packet-type matching.
@@ -64,22 +55,6 @@
     NETFILTER_XT_MATCH_RECENT = "m";
     # Enables connection-state matching.
     NETFILTER_XT_MATCH_STATE = "m";
-    # Enables firewall logging.
-    NETFILTER_XT_TARGET_LOG = "m";
-
-    # EFI boot compatibility.
-    #
-    # U-Boot provides the UEFI environment used by systemd-boot.
-    EFI = "y";
-    EFI_STUB = "y";
-    EFI_ZBOOT = "y";
-
-    # Misc. features.
-    #
-    # Required by Waydroid.
-    ANDROID_BINDERFS = "y";
-    # Enables DisplayPort Alt Mode negotiation.
-    TYPEC_DP_ALTMODE = "y";
   };
 
   overrideLines =
@@ -107,55 +82,41 @@
     // lib.mapAttrs' (name: value: lib.nameValuePair "CONFIG_${name}" value) configOverrides;
 in
   linuxKernel.manualConfig {
-    inherit configfile lib;
+    inherit configfile lib modDirVersion;
 
     config = mergedConfig;
     features.efiBootStub = true;
     kernelPatches = [
       {
-        name = "hci-qca-drop-unused-event";
-        patch = ./patches/hci-qca-drop-unused-event.patch;
+        # Describe Bluetooth as WCN3990, so btqca loads the right firmware.
+        name = "dts-surya-wcn3990-bluetooth";
+        patch = ./patches/dts-surya-wcn3990-bluetooth.patch;
       }
       {
-        name = "pinctrl-lpass-lpi-defer-on-clk-timeout";
-        patch = ./patches/pinctrl-lpass-lpi-defer-on-clk-timeout.patch;
+        # Battery OCV tables, internal resistance and charger link.
+        name = "dts-surya-battery-ocv";
+        patch = ./patches/dts-surya-battery-ocv.patch;
       }
       {
-        # Report the FP5 sensors' native and active pixel-array geometry so
-        # libcamera can derive crop and binning relationships correctly.
-        name = "media-fp5-sensor-crop-selection";
-        patch = ./patches/media-fp5-sensor-crop-selection.patch;
-      }
-      {
-        # Enable IMX858 MCLK before releasing reset and wait for the sensor to
-        # start, preventing I2C bus hangs after runtime power cycles.
-        name = "media-imx858-power-on-ordering";
-        patch = ./patches/media-imx858-power-on-ordering.patch;
-      }
-      {
-        # Let USB-C Alt Mode switch the QMP Combo PHY to four-lane DisplayPort
-        # and expose all four fixed DP lanes for the Fairphone 5.
-        name = "dts-kodiak-4lane-dp-mode-switch";
-        patch = ./patches/dts-kodiak-4lane-dp-mode-switch.patch;
-      }
-      {
-        # Retry dual-display resource allocation without a DSPP when the sole
-        # hardware color-processing block is unavailable.
-        name = "dpu-dspp-reservation-fallback";
-        patch = ./patches/dpu-dspp-reservation-fallback.patch;
+        # Battery capacity from the OCV tables and status from the charger.
+        name = "qcom-qg-ocv-capacity-status";
+        patch = ./patches/qcom-qg-ocv-capacity-status.patch;
       }
     ];
-    modDirVersion = kernelVersion;
     src = kernelSrc;
     # Produce the compressed EFI application loaded by systemd-boot.
     target = "vmlinuz.efi";
     stdenv = stdenv.override {
-      hostPlatform = stdenv.hostPlatform // {
-        linux-kernel = stdenv.hostPlatform.linux-kernel // {
-          target = "vmlinuz.efi";
-          installTarget = "zinstall";
+      hostPlatform =
+        stdenv.hostPlatform
+        // {
+          linux-kernel =
+            stdenv.hostPlatform.linux-kernel
+            // {
+              target = "vmlinuz.efi";
+              installTarget = "zinstall";
+            };
         };
-      };
     };
     version = kernelVersion;
   }

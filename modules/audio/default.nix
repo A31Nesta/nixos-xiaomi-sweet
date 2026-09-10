@@ -1,46 +1,73 @@
-# NixOS module for audio support on Fairphone 5.
+# NixOS module for audio support on the POCO X3 NFC.
 #
-# This module enables playback and capture through the Qualcomm QCM6490 audio
-# subsystem. It configures:
+# This module enables playback through the Qualcomm SM7150 audio subsystem
+# (speaker only, the UCM profile has no capture devices yet).
+# It configures:
 # - FastRPC access to the audio DSP firmware files.
 # - PipeWire and WirePlumber with Qualcomm-specific settings.
-# - Fairphone 5 ALSA UCM2 profiles.
+# - POCO X3 NFC ALSA UCM2 profiles.
 {
   config,
   lib,
   pkgs,
   ...
 }: let
-  cfg = config.nixos-fairphone-fp5.audio;
+  cfg = config.hardware.xiaomi-surya.audio;
+
+  ucm = "${pkgs.alsa-ucm-conf-xiaomi-surya}/share/alsa/ucm2";
+
+  # HexagonFS tree served to the DSPs.
+  firmwareDir = "${pkgs.firmware-xiaomi-surya}/share/qcom/sm7150/Xiaomi/surya";
+
+  hexagonrpcd = args: {
+    wantedBy = ["multi-user.target"];
+    after = ["local-fs.target"];
+
+    serviceConfig = {
+      ExecStart = "${pkgs.hexagonrpc}/bin/hexagonrpcd ${args} -R ${firmwareDir}";
+      # The server exits cleanly when the ADSP crashes.
+      Restart = "always";
+      RestartSec = "3";
+      User = "fastrpc";
+      Group = "fastrpc";
+    };
+  };
 in {
-  options.nixos-fairphone-fp5.audio = {
+  options.hardware.xiaomi-surya.audio = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
-        Enable audio support for Fairphone 5.
+        Enable audio support for the POCO X3 NFC.
 
         This configures the FastRPC service, PipeWire, WirePlumber, and the
-        device-specific ALSA UCM profiles required for playback and capture.
+        device-specific ALSA UCM profiles required for playback.
       '';
     };
   };
 
   config = lib.mkIf cfg.enable {
-    # Attach the FastRPC server to the ADSP sensors protection domain and expose
-    # its HexagonFS files. The explicit device path is required because the
-    # conventional /usr/share/qcom path does not contain package files on NixOS.
-    systemd.services.hexagonrpcd-adsp-sensorspd = {
-      description = "Qualcomm ADSP FastRPC server (sensorspd)";
-      wantedBy = ["multi-user.target"];
-      after = ["local-fs.target"];
+    # Serve the ADSP root protection domain (audio calibration data).
+    systemd.services.hexagonrpcd-adsp-rootpd =
+      hexagonrpcd "-f /dev/fastrpc-adsp -d adsp"
+      // {
+        description = "Qualcomm ADSP FastRPC server (rootpd)";
+        unitConfig.ConditionPathExists = "/dev/fastrpc-adsp";
+      };
 
-      serviceConfig = {
-        ExecStart = "${pkgs.hexagonrpc}/bin/hexagonrpcd -f /dev/fastrpc-adsp -d adsp -s -R ${pkgs.firmware-fairphone-fp5}/usr/share/qcom/qcm6490/Fairphone/fp5";
-        Restart = "on-failure";
-        RestartSec = "3";
+    # The sensors protection domain is served by the sensors module.
+
+    users = {
+      groups.fastrpc = {};
+      users.fastrpc = {
+        isSystemUser = true;
+        group = "fastrpc";
       };
     };
+
+    services.udev.extraRules = ''
+      SUBSYSTEM=="misc", KERNEL=="fastrpc-*", OWNER="fastrpc", GROUP="fastrpc", MODE="600", TAG+="systemd"
+    '';
 
     # Use PipeWire with the Qualcomm-specific WirePlumber configuration.
     services.pulseaudio.enable = lib.mkForce false;
@@ -52,15 +79,11 @@ in {
       alsa.support32Bit = true;
       pulse.enable = true;
 
-      wireplumber.configPackages = [pkgs.wireplumber-config-fairphone-fp5];
+      wireplumber.configPackages = [pkgs.wireplumber-config-xiaomi-surya];
     };
 
-    # Point both audio user services at the Fairphone 5 UCM2 profile tree.
-    systemd.user.services.pipewire.environment = {
-      ALSA_CONFIG_UCM2 = "${pkgs.alsa-ucm-conf-fairphone-fp5}/share/alsa/ucm2";
-    };
-    systemd.user.services.wireplumber.environment = {
-      ALSA_CONFIG_UCM2 = "${pkgs.alsa-ucm-conf-fairphone-fp5}/share/alsa/ucm2";
-    };
+    # Point both audio user services at the POCO X3 NFC UCM2 profile tree.
+    systemd.user.services.pipewire.environment.ALSA_CONFIG_UCM2 = ucm;
+    systemd.user.services.wireplumber.environment.ALSA_CONFIG_UCM2 = ucm;
   };
 }

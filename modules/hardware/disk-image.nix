@@ -76,12 +76,9 @@ in {
 
       "10-esp" = {
         contents = {
-          "/EFI/BOOT/BOOT${lib.toUpper efiArch}.EFI".source =
-            "${config.systemd.package}/lib/systemd/boot/efi/systemd-boot${efiArch}.efi";
-          "/EFI/systemd/systemd-boot${efiArch}.efi".source =
-            "${config.systemd.package}/lib/systemd/boot/efi/systemd-boot${efiArch}.efi";
-          "/EFI/Linux/${config.system.boot.loader.ukiFile}".source =
-            "${config.system.build.uki}/${config.system.boot.loader.ukiFile}";
+          "/EFI/BOOT/BOOT${lib.toUpper efiArch}.EFI".source = "${config.systemd.package}/lib/systemd/boot/efi/systemd-boot${efiArch}.efi";
+          "/EFI/systemd/systemd-boot${efiArch}.efi".source = "${config.systemd.package}/lib/systemd/boot/efi/systemd-boot${efiArch}.efi";
+          "/EFI/Linux/${config.system.boot.loader.ukiFile}".source = "${config.system.build.uki}/${config.system.boot.loader.ukiFile}";
           "/efi/edk2-uefi-shell/shell.efi".source = "${pkgs.edk2-uefi-shell}/shell.efi";
           "/loader/loader.conf".source = pkgs.writeText "loader.conf" ''
             timeout ${loaderTimeout}

@@ -1,22 +1,40 @@
 {
-  networking.hostName = "fairphone";
+  networking.hostName = "surya";
+
+  time.timeZone = "America/Chicago";
+  i18n.defaultLocale = "en_US.UTF-8";
 
   # Enable experimental Nix features (flakes).
-  nix.settings.experimental-features = ["nix-command" "flakes"];
+  nix.settings = {
+    experimental-features = ["nix-command" "flakes"];
+    trusted-users = ["@wheel"];
+  };
 
-  # Create admin user with default password for testing.
   users = {
     mutableUsers = true;
 
-    users.admin = {
+    users.schphe = {
       isNormalUser = true;
-      # Default password: "admin" (insecure, for testing only).
-      # Users should change this with `passwd` after first login.
-      initialPassword = "admin";
-      # Add to wheel group for sudo access.
-      extraGroups = ["wheel"];
+      # Default password. Change it with `passwd`.
+      initialPassword = "1234";
+      extraGroups = ["wheel" "networkmanager"];
     };
   };
 
-  system.stateVersion = "25.05";
+  # Enable SSH for deployment.
+  services.openssh = {
+    enable = true;
+    settings.PermitRootLogin = "prohibit-password";
+  };
+
+  security.sudo.wheelNeedsPassword = false;
+
+  services.getty.autologinUser = "schphe";
+
+  networking = {
+    networkmanager.enable = true;
+    firewall.enable = false;
+  };
+
+  system.stateVersion = "25.11";
 }

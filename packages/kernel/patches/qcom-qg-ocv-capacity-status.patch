@@ -1,0 +1,109 @@
+Subject: [PATCH] power: supply: qcom_qg: use OCV tables and report the charger status
+
+The capacity was a linear map of the loaded voltage between the design
+limits, so it jumps with the load and the charge current. When the battery
+info has OCV tables, estimate the OCV from the averaged voltage and current
+and the factory internal resistance, and look it up in the table closest to
+the battery temperature. Keep the linear map as the fallback.
+
+The status was hardcoded to Unknown. Report the status of the charger
+linked through "power-supplies" instead, and propagate its changes.
+
+---
+--- a/drivers/power/supply/qcom_qg.c	2026-09-10 04:49:10.686372137 -0500
++++ b/drivers/power/supply/qcom_qg.c	2026-09-10 04:52:40.510186310 -0500
+@@ -35,6 +35,8 @@
+ 
+ 	struct power_supply *batt_psy;
+ 	struct power_supply_battery_info *batt_info;
++
++	struct power_supply *chg_psy;
+ };
+ 
+ static int qcom_qg_get_current(struct qcom_qg_chip *chip, u8 offset, int *val)
+@@ -78,15 +80,12 @@
+ 	return 0;
+ }
+ 
+-/*
+- * Yes, this function simply calculates the capacity based on
+- * the current voltage. This will be rewritten in the future.
+- */
+ static int qcom_qg_get_capacity(struct qcom_qg_chip *chip, int *val)
+ {
+-	int ret, voltage_now;
+-	int voltage_min = chip->batt_info->voltage_min_design_uv;
+-	int voltage_max = chip->batt_info->voltage_max_design_uv;
++	struct power_supply_battery_info *info = chip->batt_info;
++	int ret, voltage_now, current_now, ocv, temp, capacity;
++	int voltage_min = info->voltage_min_design_uv;
++	int voltage_max = info->voltage_max_design_uv;
+ 
+ 	ret = qcom_qg_get_voltage(chip,
+ 				QG_S2_NORMAL_AVG_V_DATA0_REG, &voltage_now);
+@@ -95,6 +94,32 @@
+ 		return ret;
+ 	}
+ 
++	/*
++	 * Estimate the OCV by removing the drop across the internal resistance,
++	 * using the current from the same averaging window as the voltage.
++	 */
++	if (info->ocv_table[0]) {
++		ret = qcom_qg_get_current(chip,
++				QG_S2_NORMAL_AVG_I_DATA0_REG, &current_now);
++		if (ret)
++			return ret;
++
++		ocv = voltage_now;
++		if (info->factory_internal_resistance_uohm > 0)
++			ocv -= div_s64((s64)current_now *
++				       info->factory_internal_resistance_uohm,
++				       1000000);
++
++		ret = iio_read_channel_processed(chip->batt_therm_chan, &temp);
++		temp = ret < 0 ? 25 : temp / 1000;
++
++		capacity = power_supply_batinfo_ocv2cap(info, ocv, temp);
++		if (capacity >= 0) {
++			*val = clamp(capacity, 0, 100);
++			return 0;
++		}
++	}
++
+ 	if (voltage_now <= voltage_min)
+ 		*val = 0;
+ 	else if (voltage_now >= voltage_max)
+@@ -131,7 +156,10 @@
+ 
+ 	switch (psp) {
+ 	case POWER_SUPPLY_PROP_STATUS:
+-		val->intval = POWER_SUPPLY_STATUS_UNKNOWN;
++		if (!chip->chg_psy ||
++		    power_supply_get_property(chip->chg_psy,
++					      POWER_SUPPLY_PROP_STATUS, val))
++			val->intval = POWER_SUPPLY_STATUS_UNKNOWN;
+ 		break;
+ 	case POWER_SUPPLY_PROP_TECHNOLOGY:
+ 		val->intval = POWER_SUPPLY_TECHNOLOGY_LION;
+@@ -206,6 +234,7 @@
+ 	.properties = qcom_qg_props,
+ 	.num_properties = ARRAY_SIZE(qcom_qg_props),
+ 	.get_property = qcom_qg_get_property,
++	.external_power_changed = power_supply_changed,
+ };
+ 
+ static int qcom_qg_probe(struct platform_device *pdev)
+@@ -260,6 +289,12 @@
+ 		return dev_err_probe(chip->dev, ret,
+ 				     "Failed to get battery info\n");
+ 
++	/* Charger, optional, already registered as a "power-supplies" entry */
++	chip->chg_psy = devm_power_supply_get_by_reference(chip->dev,
++							   "power-supplies");
++	if (IS_ERR(chip->chg_psy))
++		chip->chg_psy = NULL;
++
+ 	platform_set_drvdata(pdev, chip);
+ 
+ 	return 0;

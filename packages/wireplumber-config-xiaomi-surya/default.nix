@@ -3,7 +3,7 @@
   stdenvNoCC,
 }:
 stdenvNoCC.mkDerivation {
-  pname = "wireplumber-config-fairphone-fp5";
+  pname = "wireplumber-config-xiaomi-surya";
   version = "1.0";
 
   src = ./.;
@@ -20,10 +20,10 @@ stdenvNoCC.mkDerivation {
   '';
 
   meta = {
-    description = "WirePlumber configuration for Qualcomm audio on Fairphone 5";
+    description = "WirePlumber configuration for Qualcomm audio on POCO X3 NFC";
     longDescription = ''
       Configures the audio format, sample rate, and period parameters required
-      by the Fairphone 5 Qualcomm audio subsystem.
+      by the POCO X3 NFC Qualcomm audio subsystem.
     '';
     license = lib.licenses.mit;
     maintainers = [];

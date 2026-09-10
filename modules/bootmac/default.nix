@@ -13,9 +13,9 @@
   pkgs,
   ...
 }: let
-  cfg = config.nixos-fairphone-fp5.bootmac;
+  cfg = config.hardware.xiaomi-surya.bootmac;
 in {
-  options.nixos-fairphone-fp5.bootmac = {
+  options.hardware.xiaomi-surya.bootmac = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -51,7 +51,8 @@ in {
 
       interface = lib.mkOption {
         type = lib.types.str;
-        default = "wlan0";
+        # Predictable interface name on NixOS (postmarketOS uses wlan0).
+        default = "wld0";
         description = "Name of the WiFi interface to configure.";
       };
     };
@@ -113,9 +114,9 @@ in {
       after = ["sys-subsystem-net-devices-${cfg.wifi.interface}.device"];
       requires = ["sys-subsystem-net-devices-${cfg.wifi.interface}.device"];
 
-      # Run before network starts.
-      before = ["network-pre.target"];
-      wantedBy = ["network-pre.target"];
+      # Run before networking, started by the device itself.
+      before = ["network-pre.target" "NetworkManager.service"];
+      wantedBy = ["sys-subsystem-net-devices-${cfg.wifi.interface}.device"];
 
       serviceConfig = {
         Type = "oneshot";
@@ -125,7 +126,7 @@ in {
       };
     };
 
-    # Ensure bluez is available for btmgmt command (required for Bluetooth).
-    services.blueman.enable = lib.mkIf cfg.bluetooth.enable true;
+    # bootmac-bluetooth runs from bluetooth.service.
+    hardware.bluetooth.enable = lib.mkIf cfg.bluetooth.enable true;
   };
 }

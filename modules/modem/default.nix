@@ -1,9 +1,9 @@
-# NixOS module for Qualcomm modem support on Fairphone 5.
+# NixOS module for Qualcomm modem support on POCO X3 NFC.
 #
 # This module enables the userspace services required for the QDM5577 modem:
 # - ModemManager: High-level modem management.
 # - msm-modem-uim-selection: SIM card slot selection.
-# - pd-mapper: Protection Domain Mapper (routes messages between subsystems).
+# - pd-mapper: provided by the kernel (CONFIG_QCOM_PD_MAPPER).
 # - rmtfs: Remote Filesystem Service (provides calibration partition access).
 # - tqftpserv: TFTP server over QRTR (provides firmware to modem).
 #
@@ -14,14 +14,14 @@
   pkgs,
   ...
 }: let
-  cfg = config.nixos-fairphone-fp5.modem;
+  cfg = config.hardware.xiaomi-surya.modem;
 in {
-  options.nixos-fairphone-fp5.modem = {
+  options.hardware.xiaomi-surya.modem = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
-        Enable Qualcomm modem support for Fairphone 5.
+        Enable Qualcomm modem support for POCO X3 NFC.
 
         This sets up the necessary userspace services to manage the QDM5577 modem.
       '';
@@ -33,7 +33,7 @@ in {
       description = ''
         Enable verbose logging for modem services.
 
-        When enabled, adds the -v flag to pd-mapper, rmtfs, and tqftpserv services,
+        When enabled, adds the -v flag to the rmtfs and tqftpserv services,
         which causes them to output detailed debug information. This is useful for
         troubleshooting modem issues but produces more log output.
       '';
@@ -57,7 +57,6 @@ in {
     # Ensure the modem packages are available.
     environment.systemPackages = with pkgs; [
       libqmi # Required for UIM selection script.
-      pd-mapper
       qrtr
       rmtfs
       tqftpserv
@@ -69,6 +68,8 @@ in {
     # Override ModemManager service to optionally add --test-quick-suspend-resume flag for better
     # power management. This is recommended for Qualcomm devices by PostmarketOS.
     systemd.services.ModemManager = {
+      # Start at boot; nothing requests it over D-Bus otherwise.
+      wantedBy = ["multi-user.target"];
       serviceConfig.ExecStart = lib.mkForce [
         "" # Clear the default ExecStart.
         "${pkgs.modemmanager}/sbin/ModemManager${lib.optionalString cfg.quickSuspendResume " --test-quick-suspend-resume"}"
@@ -83,18 +84,8 @@ in {
 
         serviceConfig = {
           ExecStart = "${pkgs.tqftpserv}/bin/tqftpserv${lib.optionalString cfg.verbose " -v"}";
-          Restart = "always";
-          RestartSec = "1";
-        };
-      };
-
-      # Protection Domain Mapper. Routes messages between modem and DSP subsystems.
-      pd-mapper = {
-        description = "Qualcomm Protection Domain Mapper";
-        wantedBy = ["multi-user.target"];
-
-        serviceConfig = {
-          ExecStart = "${pkgs.pd-mapper}/bin/pd-mapper${lib.optionalString cfg.verbose " -v"}";
+          # Files the modem writes.
+          StateDirectory = "tqftpserv";
           Restart = "always";
           RestartSec = "1";
         };
@@ -120,8 +111,8 @@ in {
       msm-modem-uim-selection = {
         description = "Qualcomm modem SIM card slot selection";
         before = ["ModemManager.service"];
-        after = ["rmtfs.service" "pd-mapper.service" "tqftpserv.service"];
-        requires = ["rmtfs.service" "pd-mapper.service" "tqftpserv.service"];
+        after = ["rmtfs.service" "tqftpserv.service"];
+        requires = ["rmtfs.service" "tqftpserv.service"];
         wantedBy = ["ModemManager.service"];
         path = with pkgs; [libqmi gawk gnugrep coreutils];
 
