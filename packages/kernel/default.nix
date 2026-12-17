@@ -8,7 +8,7 @@
 }: let
   # Note: Keep this in sync with the Makefile in the pinned
   # https://github.com/sm7150-mainline/linux source.
-  kernelVersion = "7.1.0-rc3";
+  kernelVersion = "7.3.0";
 
   # The config sets CONFIG_LOCALVERSION="-sm7150".
   modDirVersion = "${kernelVersion}-sm7150";
@@ -16,10 +16,10 @@
   # Kernel source from https://github.com/sm7150-mainline/linux, the tag
   # postmarketOS builds with the config below.
   kernelSrc = fetchFromGitHub {
-    owner = "sm7150-mainline";
+    owner = "Kanishka-Developer"; # Fork where sweet works properly
     repo = "linux";
-    rev = "v7.1_rc3";
-    hash = "sha256-FqXHePn8cAAk3kgM3FmE5ulylLVWNYefKUjXHgJcReU=";
+    rev = "325b57eb5a1d976ee0d0b01d1c2d8362a313c804"; # Latest in `sweet-7.3` as of 2026-12-17
+    hash = "sha256-bVSsOU61TsTcJQgmr/g9tK+l873KONeDbqBG4xfGt08=";
   };
 
   # Upstream postmarketOS configuration for the SM7150 devices, see:
@@ -86,23 +86,7 @@ in
 
     config = mergedConfig;
     features.efiBootStub = true;
-    kernelPatches = [
-      {
-        # Describe Bluetooth as WCN3990, so btqca loads the right firmware.
-        name = "dts-surya-wcn3990-bluetooth";
-        patch = ./patches/dts-surya-wcn3990-bluetooth.patch;
-      }
-      {
-        # Battery OCV tables, internal resistance and charger link.
-        name = "dts-surya-battery-ocv";
-        patch = ./patches/dts-surya-battery-ocv.patch;
-      }
-      {
-        # Battery capacity from the OCV tables and status from the charger.
-        name = "qcom-qg-ocv-capacity-status";
-        patch = ./patches/qcom-qg-ocv-capacity-status.patch;
-      }
-    ];
+    kernelPatches = []; # Not needed in 7.3 forward-port
     src = kernelSrc;
     # Produce the compressed EFI application loaded by systemd-boot.
     target = "vmlinuz.efi";

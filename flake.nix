@@ -1,5 +1,5 @@
 {
-  description = "NixOS on the Xiaomi POCO X3 NFC (surya)";
+  description = "NixOS on the Xiaomi Redmi Note 10 Pro (sweet)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -12,11 +12,8 @@
     flake-utils,
     ...
   }: let
-    # Display panels the POCO X3 NFC shipped with.
-    panels = ["huaxing" "tianma"];
-
     nixosModules = rec {
-      # Complete non-graphical POCO X3 NFC configuration.
+      # Complete non-graphical Redmi Note 10 Pro configuration.
       minimal = {
         imports = [
           ./modules/audio
@@ -28,16 +25,15 @@
         ];
       };
 
-      # Use `minimal` as the default module.
       default = minimal;
     };
 
-    # Builds the U-Boot image flashed to the Android `boot` partition.
-    # The bootloader only accepts a header v2 image with a separate DTB.
-    mkUbootImage = pkgs: panel: let
-      uboot = pkgs.callPackage ./packages/uboot {inherit panel;};
+    # Builds the U-Boot image flashed to Android's `boot` partition.
+    # U-Boot requires an Android boot-header-v2 image with a separate DTB.
+    mkUbootImage = pkgs: let
+      uboot = pkgs.callPackage ./packages/uboot {};
     in
-      pkgs.runCommand "uboot-${panel}.img" {
+      pkgs.runCommand "uboot-sweet.img" {
         nativeBuildInputs = with pkgs; [android-tools gzip];
       } ''
         gzip --no-name --stdout "${uboot}/u-boot-nodtb.bin" > u-boot-nodtb.bin.gz
@@ -45,7 +41,7 @@
         mkbootimg \
           --header_version 2 \
           --kernel u-boot-nodtb.bin.gz \
-          --dtb "${uboot}/sm7150-xiaomi-surya-${panel}.dtb" \
+          --dtb "${uboot}/sm7150-xiaomi-sweet.dtb" \
           --base 0x00000000 \
           --kernel_offset 0x00008000 \
           --ramdisk_offset 0x01000000 \
@@ -60,35 +56,32 @@
     mkDiskImage = nixosConfig: nixosConfig.config.system.build.image;
   in
     {
-      # Device configurations, one per panel.
-      nixosConfigurations =
-        nixpkgs.lib.genAttrs panels
-        (panel:
-          nixpkgs.lib.nixosSystem {
-            system = "aarch64-linux";
+      # One device configuration instead of one per display panel.
+      nixosConfigurations.sweet =
+        nixpkgs.lib.nixosSystem {
+          system = "aarch64-linux";
 
-            modules = [
-              nixosModules.minimal
-              ./hosts/minimal
-              {hardware.xiaomi-surya.panel = panel;}
-            ];
-          });
+          modules = [
+            nixosModules.minimal
+            ./hosts/minimal
+          ];
+        };
     }
     // flake-utils.lib.eachSystem ["aarch64-linux"] (system: let
-      # Nixpkgs for building test images.
+      # Nixpkgs for building the example images.
       exampleConfigPkgs = import nixpkgs {
         inherit system;
 
         config.allowUnfree = true;
       };
     in {
-      packages = nixpkgs.lib.listToAttrs (nixpkgs.lib.concatMap (panel: [
-          (nixpkgs.lib.nameValuePair "disk-image-${panel}"
-            (mkDiskImage self.nixosConfigurations.${panel}))
-          (nixpkgs.lib.nameValuePair "uboot-image-${panel}"
-            (mkUbootImage exampleConfigPkgs panel))
-        ])
-        panels);
+      packages = {
+        disk-image-sweet =
+          mkDiskImage self.nixosConfigurations.sweet;
+
+        uboot-image-sweet =
+          mkUbootImage exampleConfigPkgs;
+      };
     })
     // {
       # Reusable library functions.
@@ -99,14 +92,13 @@
       # NixOS modules for external consumption.
       inherit nixosModules;
 
-      # Separate overlays for more custom use cases.
+      # Separate overlays for custom use cases.
       overlays = let
-        xiaomi-surya = import ./overlays/xiaomi-surya;
+        xiaomi-sweet = import ./overlays/xiaomi-sweet;
       in {
-        inherit xiaomi-surya;
+        inherit xiaomi-sweet;
 
-        # Export `xiaomi-surya` as the default overlay.
-        default = xiaomi-surya;
+        default = xiaomi-sweet;
       };
     };
 }

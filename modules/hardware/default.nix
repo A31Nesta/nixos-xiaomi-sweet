@@ -4,17 +4,9 @@
   pkgs,
   ...
 }: let
-  cfg = config.hardware.xiaomi-surya;
+  cfg = config.hardware.xiaomi-sweet;
 in {
-  options.hardware.xiaomi-surya = {
-    panel = lib.mkOption {
-      type = lib.types.enum ["huaxing" "tianma"];
-      default = "huaxing";
-      description = ''
-        Display panel of the device. The device tree has to match it.
-      '';
-    };
-
+  options.hardware.xiaomi-sweet = {
     serial = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -46,17 +38,17 @@ in {
   ];
 
   config = {
-    # Apply the POCO X3 NFC overlay.
+    # Apply the Redmi Note 10 Pro overlay.
     nixpkgs.overlays = [
-      (import ../../overlays/xiaomi-surya)
+      (import ../../overlays/xiaomi-sweet)
     ];
 
-    # Target architecture for the POCO X3 NFC.
+    # Target architecture for the sweet.
     nixpkgs.hostPlatform = "aarch64-linux";
 
     # Allow the unfree device firmware.
     nixpkgs.config.allowUnfreePredicate = pkg:
-      builtins.elem (lib.getName pkg) ["xiaomi-surya-firmware"];
+      builtins.elem (lib.getName pkg) ["xiaomi-sweet-firmware"];
 
     # The custom kernel installs an EFI zboot image for systemd-boot.
     system.boot.loader.kernelFile = "vmlinuz.efi";
@@ -66,20 +58,20 @@ in {
       deviceTree = {
         enable = true;
 
-        name = "qcom/sm7150-xiaomi-surya-${cfg.panel}.dtb";
-        filter = "sm7150-xiaomi-surya-*.dtb";
+        name = "qcom/sm7150-xiaomi-sweet.dtb";
+        filter = "sm7150-xiaomi-sweet.dtb";
 
         # Make the source-only USB-C port dual-role so the phone can charge.
         # The sink PDO is PDO_FIXED(5000, 3000, DUAL_ROLE | USB_COMM | DATA_SWAP).
         overlays = [
           {
-            name = "surya-usb-c-sink";
+            name = "sweet-usb-c-sink";
             dtsText = ''
               /dts-v1/;
               /plugin/;
 
               / {
-                compatible = "xiaomi,surya";
+                compatible = "xiaomi,sweet";
 
                 fragment@0 {
                   target-path = "/soc@0/spmi@c440000/pmic@0/typec@1500/connector";
@@ -98,25 +90,24 @@ in {
 
       # Enable redistributable firmware (qca Bluetooth blobs).
       enableRedistributableFirmware = true;
-      # Use our custom POCO X3 NFC firmware package (see `overlays/xiaomi-surya`).
+      # Use our custom RN10P firmware package (see `overlays/xiaomi-sweet`).
       firmware = with pkgs; [
-        firmware-xiaomi-surya
+        firmware-xiaomi-sweet
       ];
       # Qualcomm firmware must be uncompressed.
       firmwareCompression = "none";
     };
 
     boot = {
-      # Use our custom `sm7150-mainline` kernel (see `overlays/xiaomi-surya`).
-      kernelPackages = pkgs.linuxPackagesFor pkgs.kernel-xiaomi-surya;
+      # Use our custom `sm7150-mainline` kernel (see `overlays/xiaomi-sweet`).
+      kernelPackages = pkgs.linuxPackagesFor pkgs.kernel-xiaomi-sweet;
 
       initrd = {
         # Firmware for the built-in GPU and touchscreen drivers, which probe in stage 1.
         extraFirmwarePaths = [
           "qcom/a630_sqe.fw"
           "qcom/a630_gmu.bin"
-          "qcom/sm7150/xiaomi/surya/a615_zap.mbn"
-          "qcom/sm7150/xiaomi/surya/novatek_ts_${cfg.panel}_fw.bin"
+          "qcom/sm7150/xiaomi/sweet/a615_zap.mbn"
         ];
 
         enable = true;
@@ -184,7 +175,7 @@ in {
           ++ [
             # Hardware UART serial console, on the headphone jack.
             # See: https://gitlab.postmarketos.org/postmarketOS/pmaports/-/blob/master/device/community/device-xiaomi-surya/deviceinfo.
-            "console=ttyMSM0,115200"
+            # "console=ttyMSM0,115200"
 
             # Framebuffer console; makes boot messages visible on the phone's screen.
             # This is listed last so it becomes the primary console (`/dev/console`).
@@ -196,6 +187,10 @@ in {
             "ignore_loglevel"
             # Enable debug-level systemd logging.
             "systemd.log_level=debug"
+          ]
+          ++ lib.optionals cfg.serial.enable [
+            "systemd.log_target=console"
+            "console=ttyGS0,115200"
           ]
         );
     };
@@ -235,15 +230,6 @@ in {
     #
     # `ttyGS0` is the USB serial (only enabled if serial.enable is true).
     systemd.services."serial-getty@ttyGS0" = lib.mkIf cfg.serial.enable {
-      enable = true;
-      wantedBy = ["multi-user.target"];
-      serviceConfig = {
-        Restart = "always";
-      };
-    };
-
-    # `ttyMSM0` is the hardware UART serial.
-    systemd.services."serial-getty@ttyMSM0" = {
       enable = true;
       wantedBy = ["multi-user.target"];
       serviceConfig = {

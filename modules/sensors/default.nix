@@ -1,4 +1,4 @@
-# NixOS module for sensor support on the POCO X3 NFC.
+# NixOS module for sensor support on the Redmi Note 10 Pro
 #
 # The sensors are exposed by the ADSP Sensor Subsystem Controller through
 # `libssc` and the FastRPC device, rather than as kernel-visible IIO devices.
@@ -8,16 +8,16 @@
   pkgs,
   ...
 }: let
-  cfg = config.hardware.xiaomi-surya.sensors;
+  cfg = config.hardware.xiaomi-sweet.sensors;
 
-  firmwareDir = "${pkgs.firmware-xiaomi-surya}/share/qcom/sm7150/Xiaomi/surya";
+  firmwareDir = "${pkgs.firmware-xiaomi-sweet}/share/qcom/sm7150/Xiaomi/sweet";
 in {
-  options.hardware.xiaomi-surya.sensors = {
+  options.hardware.xiaomi-sweet.sensors = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
-        Enable accelerometer and proximity sensor support for the POCO X3 NFC
+        Enable accelerometer and proximity sensor support for the Redmi Note 10 Pro
         through the Qualcomm Sensor Subsystem Controller.
 
         Off by default: hexagonrpcd cannot write the sensors registry yet,
@@ -29,9 +29,9 @@ in {
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = config.hardware.xiaomi-surya.audio.enable;
+        assertion = config.hardware.xiaomi-sweet.audio.enable;
         message = ''
-          POCO X3 NFC sensor support requires `hardware.xiaomi-surya.audio.enable`,
+          Redmi Note 10 Pro sensor support requires `hardware.xiaomi-sweet.audio.enable`,
           which sets up the FastRPC user and device permissions it runs under.
         '';
       }
@@ -71,7 +71,6 @@ in {
     # The mount matrix comes from the Fairphone 5 port and is unverified.
     services.udev.extraRules = ''
       SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity"
-      SUBSYSTEM=="misc", KERNEL=="fastrpc-*", ENV{ACCEL_MOUNT_MATRIX}+="-1, 0, 0; 0, -1, 0; 0, 0, -1"
     '';
   };
 }

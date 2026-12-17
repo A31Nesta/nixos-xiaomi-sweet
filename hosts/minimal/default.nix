@@ -1,5 +1,6 @@
 {
-  networking.hostName = "surya";
+  # V1d3t <=> A31^-1 dt <=> t/A31 => (valid chars only) t-a31
+  networking.hostName = "t-a31";
 
   time.timeZone = "America/Chicago";
   i18n.defaultLocale = "en_US.UTF-8";
@@ -13,7 +14,7 @@
   users = {
     mutableUsers = true;
 
-    users.schphe = {
+    users.a31nesta = {
       isNormalUser = true;
       # Default password. Change it with `passwd`.
       initialPassword = "1234";
@@ -29,12 +30,10 @@
 
   security.sudo.wheelNeedsPassword = false;
 
-  services.getty.autologinUser = "schphe";
-
   networking = {
     networkmanager.enable = true;
     firewall.enable = false;
   };
 
-  system.stateVersion = "25.11";
+  system.stateVersion = "26.11";
 }

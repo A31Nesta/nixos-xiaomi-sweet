@@ -14,9 +14,9 @@
   pkgs,
   ...
 }: let
-  cfg = config.hardware.xiaomi-surya.modem;
+  cfg = config.hardware.xiaomi-sweet.modem;
 in {
-  options.hardware.xiaomi-surya.modem = {
+  options.hardware.xiaomi-sweet.modem = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;

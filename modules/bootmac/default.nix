@@ -13,9 +13,9 @@
   pkgs,
   ...
 }: let
-  cfg = config.hardware.xiaomi-surya.bootmac;
+  cfg = config.hardware.xiaomi-sweet.bootmac;
 in {
-  options.hardware.xiaomi-surya.bootmac = {
+  options.hardware.xiaomi-sweet.bootmac = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;

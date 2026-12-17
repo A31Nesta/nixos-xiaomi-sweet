@@ -1,6 +1,11 @@
-# NixOS on the Xiaomi POCO X3 NFC
+# NixOS on the Xiaomi Redmi Note 10 Pro
 
-This repository ports NixOS to the Xiaomi POCO X3 NFC (codename `surya`).
+This repository ports NixOS to the Xiaomi Redmi Note 10 Pro (codename `sweet`).
+
+> [!NOTE]  
+> This is a fork of https://github.com/schphe/nixos-xiaomi-surya
+>
+> This readme is only somewhat modified :^)
 
 The device uses a Qualcomm SM7150 SoC (Snapdragon 732G). The port builds on the work of the [sm7150-mainline](https://github.com/sm7150-mainline) project and the postmarketOS community, who maintain the mainline kernel fork, the U-Boot port, and the firmware and ALSA UCM trees this repository consumes. For the state of the underlying hardware support, see the [POCO X3 NFC page](<https://wiki.postmarketos.org/wiki/Xiaomi_POCO_X3_NFC_(xiaomi-surya)>) in the postmarketOS Wiki.
 
@@ -12,7 +17,7 @@ It is adapted from [gian-reto/nixos-fairphone-fp5](https://github.com/gian-reto/
 
 ## Current Status
 
-- Kernel: 7.1.0-rc3 ([`sm7150-mainline/linux@v7.1_rc3`](https://github.com/sm7150-mainline/linux/releases/tag/v7.1_rc3)), with the postmarketOS SM7150 configuration
+- Kernel: 7.3.0 ([`Kanishka-Developer/linux@sweet-7.3`](https://github.com/Kanishka-Developer/linux/tree/sweet-7.3)), with the postmarketOS SM7150 configuration
 
 ### Supported Hardware
 
@@ -66,21 +71,18 @@ The example configuration in this repository is only a starting point. To run yo
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    nixos-xiaomi-surya.url = "github:schphe/nixos-xiaomi-surya";
+    nixos-xiaomi-sweet.url = "github:a31nesta/nixos-xiaomi-sweet";
   };
 
-  outputs = { self, nixpkgs, nixos-xiaomi-surya, ... }: {
-    nixosConfigurations.my-poco = nixpkgs.lib.nixosSystem {
+  outputs = { self, nixpkgs, nixos-xiaomi-sweet, ... }: {
+    nixosConfigurations.my-sweet = nixpkgs.lib.nixosSystem {
       system = "aarch64-linux";
       modules = [
-        # Import the POCO X3 NFC NixOS module.
-        nixos-xiaomi-surya.nixosModules.default
-
-        # Select the display panel of your device, "huaxing" or "tianma".
-        { hardware.xiaomi-surya.panel = "huaxing"; }
+        # Import the Redmi Note 10 Pro NixOS module.
+        nixos-xiaomi-sweet.nixosModules.default
 
         # Import your own custom configuration.
-        ./hosts/my-poco/default.nix
+        ./hosts/my-sweet/default.nix
       ];
     };
 
@@ -90,12 +92,12 @@ The example configuration in this repository is only a starting point. To run yo
       let
         pkgs = nixpkgs.legacyPackages.aarch64-linux;
       in {
-        # U-Boot image for the Android `boot` partition, built for your panel.
-        uboot-image = nixos-xiaomi-surya.lib.mkUbootImage pkgs "huaxing";
+        # U-Boot image for the Android `boot` partition.
+        uboot-image = nixos-xiaomi-sweet.lib.mkUbootImage pkgs;
 
         # Nested GPT image containing the ESP and your complete NixOS system.
-        disk-image = nixos-xiaomi-surya.lib.mkDiskImage
-          self.nixosConfigurations.my-poco;
+        disk-image = nixos-xiaomi-sweet.lib.mkDiskImage
+          self.nixosConfigurations.my-sweet;
       };
   };
 }

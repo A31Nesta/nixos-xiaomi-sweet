@@ -4,25 +4,24 @@
   stdenvNoCC,
 }:
 stdenvNoCC.mkDerivation {
-  pname = "xiaomi-surya-firmware";
-  version = "971dfbf9dafb27a235eea04794cfcb501fa80655";
+  pname = "xiaomi-sweet-firmware";
+  version = "5a42e6546fc748a12a59d3f9e72be4a53e8dd931";
 
-  # Source: https://github.com/sm7150-mainline/firmware-xiaomi-surya.
-  # The blobs are already squashed, so no pil-squasher pass is needed.
+  # Source: sm7150-mainline/firmware-xiaomi-sweet.
   src = fetchFromGitHub {
     owner = "sm7150-mainline";
-    repo = "firmware-xiaomi-surya";
-    rev = "971dfbf9dafb27a235eea04794cfcb501fa80655";
-    hash = "sha256-eo5p8tSPbOeUMQaz18qiqhZaS9CRga1tcAk0jIiZhlY=";
+    repo = "firmware-xiaomi-sweet";
+    rev = "5a42e6546fc748a12a59d3f9e72be4a53e8dd931";
+    hash = "sha256-4qDIQNonR+Qo36EkxcQnxf1HxsSCPhxuyR0pykwVCTc=";
   };
 
   meta = {
-    description = "Firmware files for POCO X3 NFC";
+    description = "Firmware files for Xiaomi Redmi Note 10 Pro";
     longDescription = ''
-      Proprietary firmware files required for POCO X3 NFC hardware components
-      including GPU, DSP, modem, WLAN and the touchscreen.
+      Proprietary firmware required for Xiaomi Redmi Note 10 Pro
+      hardware components including GPU, DSP, modem, WLAN and sensors.
     '';
-    homepage = "https://github.com/sm7150-mainline/firmware-xiaomi-surya";
+    homepage = "https://github.com/sm7150-mainline/firmware-xiaomi-sweet";
     license = lib.licenses.unfree;
     maintainers = [];
     platforms = lib.platforms.linux;
@@ -37,7 +36,8 @@ stdenvNoCC.mkDerivation {
     mkdir -p "$out/lib/firmware"
     cp -r usr/lib/firmware/. "$out/lib/firmware/"
 
-    # HexagonFS tree for hexagonrpcd, including the audio calibration data.
+    # HexagonFS tree for hexagonrpcd, including audio calibration and
+    # sensors registry data.
     mkdir -p "$out/share"
     cp -r usr/share/. "$out/share/"
 

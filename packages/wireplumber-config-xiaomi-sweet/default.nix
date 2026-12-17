@@ -3,7 +3,7 @@
   stdenvNoCC,
 }:
 stdenvNoCC.mkDerivation {
-  pname = "wireplumber-config-xiaomi-surya";
+  pname = "wireplumber-config-xiaomi-sweet";
   version = "1.0";
 
   src = ./.;
@@ -20,10 +20,10 @@ stdenvNoCC.mkDerivation {
   '';
 
   meta = {
-    description = "WirePlumber configuration for Qualcomm audio on POCO X3 NFC";
+    description = "WirePlumber configuration for Qualcomm audio on Xiaomi Redmi Note 10 Pro";
     longDescription = ''
-      Configures the audio format, sample rate, and period parameters required
-      by the POCO X3 NFC Qualcomm audio subsystem.
+      Configures the audio format, sample rate, and period parameters
+      required by the Redmi Note 10 Pro Qualcomm audio subsystem.
     '';
     license = lib.licenses.mit;
     maintainers = [];

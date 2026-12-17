@@ -10,7 +10,7 @@
   pkgs,
   ...
 }: let
-  cfg = config.hardware.xiaomi-surya.ipa;
+  cfg = config.hardware.xiaomi-sweet.ipa;
 
   bound = "/sys/bus/platform/drivers/ipa/1e40000.ipa";
   pending = "/var/lib/ipa-pending";
@@ -18,7 +18,7 @@
   modprobe = "${pkgs.kmod}/bin/modprobe";
   coreutils = "${pkgs.coreutils}/bin";
 in {
-  options.hardware.xiaomi-surya.ipa = {
+  options.hardware.xiaomi-sweet.ipa = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;

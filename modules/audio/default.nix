@@ -12,12 +12,12 @@
   pkgs,
   ...
 }: let
-  cfg = config.hardware.xiaomi-surya.audio;
+  cfg = config.hardware.xiaomi-sweet.audio;
 
-  ucm = "${pkgs.alsa-ucm-conf-xiaomi-surya}/share/alsa/ucm2";
+  ucm = "${pkgs.alsa-ucm-conf-xiaomi-sweet}/share/alsa/ucm2";
 
   # HexagonFS tree served to the DSPs.
-  firmwareDir = "${pkgs.firmware-xiaomi-surya}/share/qcom/sm7150/Xiaomi/surya";
+  firmwareDir = "${pkgs.firmware-xiaomi-sweet}/share/qcom/sm7150/Xiaomi/sweet";
 
   hexagonrpcd = args: {
     wantedBy = ["multi-user.target"];
@@ -33,7 +33,7 @@
     };
   };
 in {
-  options.hardware.xiaomi-surya.audio = {
+  options.hardware.xiaomi-sweet.audio = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -79,7 +79,7 @@ in {
       alsa.support32Bit = true;
       pulse.enable = true;
 
-      wireplumber.configPackages = [pkgs.wireplumber-config-xiaomi-surya];
+      wireplumber.configPackages = [pkgs.wireplumber-config-xiaomi-sweet];
     };
 
     # Point both audio user services at the POCO X3 NFC UCM2 profile tree.

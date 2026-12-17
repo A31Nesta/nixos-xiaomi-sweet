@@ -3,15 +3,13 @@
   fetchFromGitHub,
   lib,
   xxd,
-  # Panel whose device tree U-Boot is built with.
-  panel ? "huaxing",
 }: let
-  deviceTree = "qcom/sm7150-xiaomi-surya-${panel}";
+  deviceTree = "qcom/sm7150-xiaomi-sweet";
 in
   (buildUBoot {
     version = "2025-12-02";
 
-    # The sm7150-mainline fork, which already maps `userdata` with blkmap.
+    # Same sm7150-mainline U-Boot fork used by the Surya port.
     src = fetchFromGitHub {
       owner = "sm7150-mainline";
       repo = "u-boot";
@@ -37,6 +35,6 @@ in
     ];
   })
   .overrideAttrs (oldAttrs: {
-    # U-Boot converts `qcom-phone.env` into a C array with xxd.
+    # U-Boot converts qcom-phone.env into a C array with xxd.
     nativeBuildInputs = (oldAttrs.nativeBuildInputs or []) ++ [xxd];
   })
