@@ -76,7 +76,12 @@ in
     inherit configfile lib modDirVersion;
     config = mergedConfig;
     features.efiBootStub = true;
-    kernelPatches = [];
+    kernelPatches = [
+      {
+        name = "q6dsp-lpass-set-drvdata-before-clock-registration";
+        patch = ./patches/0001-q6dsp-lpass-set-drvdata-before-clock-registration.patch;
+      }
+    ];
     src = kernelSrc;
     target = "vmlinuz.efi";
     stdenv = stdenv.override {
