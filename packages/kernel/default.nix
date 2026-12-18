@@ -81,6 +81,10 @@ in
         name = "q6dsp-lpass-set-drvdata-before-clock-registration";
         patch = ./patches/0001-q6dsp-lpass-set-drvdata-before-clock-registration.patch;
       }
+      {
+        name = "pm-clk-propagate-resume-errors";
+        patch = ./patches/0002-pm-clk-propagate-resume-errors.patch;
+      }
     ];
     src = kernelSrc;
     target = "vmlinuz.efi";
