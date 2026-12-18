@@ -7,29 +7,24 @@
   ...
 }: let
   # Note: Keep this in sync with the Makefile in the pinned
-  # https://github.com/sm7150-mainline/linux source.
+  # https://github.com/Kanishka-Developer/linux/tree/sweet-7.3 source.
   kernelVersion = "7.3.0";
-
-  # The config sets CONFIG_LOCALVERSION="-sm7150".
   modDirVersion = "${kernelVersion}-sm7150";
 
-  # Kernel source from https://github.com/sm7150-mainline/linux, the tag
-  # postmarketOS builds with the config below.
+  # Sweet-aware mainline kernel source, pinned to the tested 7.3 forward-port.
   kernelSrc = fetchFromGitHub {
-    owner = "Kanishka-Developer"; # Fork where sweet works properly
+    owner = "Kanishka-Developer";
     repo = "linux";
-    rev = "325b57eb5a1d976ee0d0b01d1c2d8362a313c804"; # Latest in `sweet-7.3` as of 2026-12-17
+    rev = "325b57eb5a1d976ee0d0b01d1c2d8362a313c804";
     hash = "sha256-bVSsOU61TsTcJQgmr/g9tK+l873KONeDbqBG4xfGt08=";
   };
 
-  # Upstream postmarketOS configuration for the SM7150 devices, see:
-  # https://gitlab.postmarketos.org/postmarketOS/pmaports/-/blob/main/device/community/linux-postmarketos-qcom-sm7150/config-postmarketos-qcom-sm7150.aarch64.
+  # Upstream postmarketOS configuration for the SM7150 devices.
   pmosConfigFile = builtins.fetchurl {
     url = "https://gitlab.postmarketos.org/postmarketOS/pmaports/-/raw/8449ea7ef9259aa9d05e285b9db7d2d5bc15fc7e/device/community/linux-postmarketos-qcom-sm7150/config-postmarketos-qcom-sm7150.aarch64";
     sha256 = "18db77aq2y3x7l9gxffmdaz4bslgfg2qsj5gbqdm7bcf9ri3fr5i";
   };
 
-  # Parse enabled module and built-in options in the same format as nixpkgs.
   parseConfig = content: let
     parseLine = line: let
       match = builtins.match "(CONFIG_[^=]+)=([ym])" line;
@@ -43,18 +38,18 @@
 
   pmosConfig = parseConfig (builtins.readFile pmosConfigFile);
 
-  # Overrides to the postmarketOS SM7150 base configuration.
   configOverrides = {
     # NixOS firewall support.
-    #
-    # Enables packet-type matching.
     NETFILTER_XT_MATCH_PKTTYPE = "m";
-    # Enables rate limiting.
     NETFILTER_XT_MATCH_LIMIT = "m";
-    # Enables recent-connection tracking.
     NETFILTER_XT_MATCH_RECENT = "m";
-    # Enables connection-state matching.
     NETFILTER_XT_MATCH_STATE = "m";
+
+    # Required by the Sweet audio/QRTR additions in the 7.3 kernel tree
+    # (sm7150-mainline/linux#65). manualConfig uses pmosConfig above, not
+    # arch/arm64/configs/sm7150.config, so carry these options explicitly.
+    QRTR_SMD = "y";
+    SND_SOC_LPASS_VA_MACRO = "m";
   };
 
   overrideLines =
@@ -66,8 +61,6 @@
     )
     configOverrides;
 
-  # Build-time configuration consumed by the kernel build. The complete postmarketOS
-  # config is preserved, and our overrides are appended before `make oldconfig`.
   configfile = runCommand "kernel-config" {} ''
     cat ${pmosConfigFile} > $out
     cat >> $out <<'EOF'
@@ -75,20 +68,16 @@
     EOF
   '';
 
-  # Evaluation-time configuration metadata consumed by nixpkgs. This y/m/n summary
-  # mirrors the build-time config without realizing and parsing `configfile`.
   mergedConfig =
     pmosConfig
     // lib.mapAttrs' (name: value: lib.nameValuePair "CONFIG_${name}" value) configOverrides;
 in
   linuxKernel.manualConfig {
     inherit configfile lib modDirVersion;
-
     config = mergedConfig;
     features.efiBootStub = true;
-    kernelPatches = []; # Not needed in 7.3 forward-port
+    kernelPatches = [];
     src = kernelSrc;
-    # Produce the compressed EFI application loaded by systemd-boot.
     target = "vmlinuz.efi";
     stdenv = stdenv.override {
       hostPlatform =
