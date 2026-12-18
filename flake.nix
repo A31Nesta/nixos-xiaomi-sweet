@@ -16,6 +16,7 @@
       # Complete non-graphical Redmi Note 10 Pro configuration.
       minimal = {
         imports = [
+          ./modules/adsp
           ./modules/audio
           ./modules/bootmac
           ./modules/hardware

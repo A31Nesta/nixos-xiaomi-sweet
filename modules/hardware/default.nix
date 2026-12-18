@@ -99,7 +99,7 @@ in {
     };
 
     boot = {
-      # Use our custom `sm7150-mainline` kernel (see `overlays/xiaomi-sweet`).
+      # Use the pinned Sweet 7.3 kernel (see `overlays/xiaomi-sweet`).
       kernelPackages = pkgs.linuxPackagesFor pkgs.kernel-xiaomi-sweet;
 
       initrd = {
@@ -120,7 +120,7 @@ in {
         systemd = {
           enable = true;
 
-          # The POCO X3 NFC has no TPM, and the kernel omits the TPM drivers.
+          # The Redmi Note 10 Pro has no TPM, and the kernel omits the TPM drivers.
           tpm2.enable = false;
         };
       };
@@ -173,9 +173,8 @@ in {
             "console=ttyGS0,115200"
           ]
           ++ [
-            # Hardware UART serial console, on the headphone jack.
-            # See: https://gitlab.postmarketos.org/postmarketOS/pmaports/-/blob/master/device/community/device-xiaomi-surya/deviceinfo.
-            # "console=ttyMSM0,115200"
+            # Sweet's debug UART is routed through a serial-engine SPI
+            # connection, not exposed as a ttyMSM0 console.
 
             # Framebuffer console; makes boot messages visible on the phone's screen.
             # This is listed last so it becomes the primary console (`/dev/console`).

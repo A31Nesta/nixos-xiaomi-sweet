@@ -1,54 +1,52 @@
 # Agent Information
 
-This document outlines key information needed by coding agents to work in this repository.
+This document records the repository-specific constraints and device details for coding agents.
 
 ## General Rules
 
-- Ask before doing anything that touches the device irreversibly. Flashing `userdata` erases the root filesystem, and flashing `boot` replaces the bootloader.
-- Do not delete files from the repo unless asked, or after confirming first.
-- Prefer changes that can be deployed with `nixos-rebuild --target-host` over changes that require building and flashing a new image.
+- Ask before doing anything that touches the device irreversibly. Flashing `userdata` erases the installed system and user data; flashing `boot` replaces the bootloader image.
+- Do not delete repository files unless asked or after confirming first.
+- Prefer changes that can be deployed with `nixos-rebuild --target-host` over changes that require rebuilding and reflashing the installation image.
 
 ## Nix
 
 - This is a Nix flake-based project.
-- The build host is `aarch64-linux`, so device images build natively. Cross-compilation is not supported.
-- `nix flake check` evaluates every output, including both panels, and is the fastest way to catch a mistake before committing to a long build.
-- Kernel builds take a long time. Build `uboot-image-<panel>` first when validating changes to the boot chain, since it is small and gates everything.
+- The target and supported build architecture is `aarch64-linux`; cross-compilation is not supported.
+- Run `nix flake check` to evaluate the flake outputs before committing.
+- Kernel builds take a long time. For boot-chain changes, build `.#packages.aarch64-linux.uboot-image-sweet` first; it is smaller than the complete disk image.
 
 ### Finding Package Hashes
 
-When adding a `fetchFromGitHub` or `fetchurl`, compute the hash with `nurl`:
+When adding a `fetchFromGitHub` or `fetchurl`, calculate the fixed-output hash with `nurl` or Nix's fetch tooling. Do not copy a hash from an unrelated revision.
 
-```
-nix run nixpkgs#nurl -- https://github.com/sm7150-mainline/linux v7.1_rc3 2>/dev/null
-```
+## Repository Structure
 
-## Repo Structure
-
-- `flake.nix`: Flake outputs. Defines `nixosConfigurations` and the `uboot-image-*` and `disk-image-*` packages, one of each per panel, plus `mkUbootImage` and `mkDiskImage` for external consumers.
-- `hosts/minimal`: The example host configuration the images are built from.
-- `modules/`: The NixOS modules, each behind an option under `hardware.xiaomi-surya.*`.
-- `packages/`: Device packages, exposed through `overlays/xiaomi-surya`.
+- `flake.nix`: Flake outputs. Defines the `sweet` NixOS configuration, `uboot-image-sweet` and `disk-image-sweet` packages, plus reusable image-building functions.
+- `hosts/minimal`: The example host configuration used to build the images.
+- `modules/`: NixOS modules for audio, ADSP, boot MAC, hardware, IPA, modem, and optional IIO sensor exposure.
+- `packages/`: Device-specific kernel, firmware, U-Boot, ALSA UCM, WirePlumber, clock and HexagonRPCD packages.
+- `overlays/xiaomi-sweet`: Nixpkgs overlay exposing the device packages.
 
 ## Device Notes
 
-The POCO X3 NFC (`surya`) shipped with two display panels, `huaxing` and `tianma`. The device tree has to match the panel in the device or the screen stays dark, and the panel is not detectable from software. Everything that depends on it is keyed off `hardware.xiaomi-surya.panel`.
-
-The device is A-only, so there is no A/B slot handling.
-
-`fastboot erase dtbo` is required before first boot. This device sets `BOARD_KERNEL_SEPARATED_DTBO`, so its bootloader overlays the contents of the `dtbo` partition onto the device tree it boots, and a stale Android `dtbo` corrupts a mainline tree.
-
-`CONFIG_FW_LOADER=y` in this kernel, so NixOS's `/etc/modprobe.d/firmware.conf` is never consulted and `firmware_class.path` has to be passed on the kernel command line.
-
-IPA must finish setting up before the modem boots, and `rmtfs` is what boots the modem. Never load or unload `ipa` while the modem is running: its probe resets the IPA block through the secure world, which pulls the whole SoC down. `modules/ipa` owns this ordering and the guard around it.
+- Target device: Xiaomi Redmi Note 10 Pro 4G, codename `sweet`, Qualcomm SM7150 / Snapdragon 732G.
+- Kernel: `Kanishka-Developer/linux`, branch `sweet-7.3`, pinned by commit in `packages/kernel/default.nix`.
+- Kernel configuration starts with the postmarketOS SM7150 config and applies the Sweet-specific QRTR and LPASS overrides in `packages/kernel/default.nix`. Keep the QRTR SMD transport built in; it is required for reliable ADSP/QRTR initialisation.
+- No display-panel selection is required by this device configuration.
+- The device is A-only, so there is no A/B slot handling.
+- Erasing the Android `dtbo` partition is part of the documented initial flashing process; a stale vendor overlay can corrupt the mainline device tree.
+- `CONFIG_FW_LOADER=y` in the kernel, so NixOS's `/etc/modprobe.d/firmware.conf` is not consulted. The firmware path must be passed through `firmware_class.path` on the kernel command line.
+- IPA must finish setting up before the modem boots, and `rmtfs` is what boots the modem. Never load or unload `ipa` while the modem is running: its probe resets the IPA block through the secure world, which can reset the SoC. `modules/ipa` owns this ordering and its guard.
+- The ADSP requires both RootPD and SensorPD FastRPC servers. They are configured unconditionally in `modules/adsp`; SensorPD must start after RootPD even when optional IIO sensor exposure is disabled.
+- The ADSP sensor firmware writes registry entries. Do not map the firmware package's immutable Nix store registry as writable. The Sweet HexagonRPCD package supports `-P` to use the persistent registry under `/var/lib/hexagonrpcd`, seeded from the firmware bundle on first start.
 
 ## Boot Architecture
 
 The initial installation consists of two independent artifacts:
 
-- `mkUbootImage` creates an Android boot-header-v2 image containing compressed U-Boot and the matching surya DTB. It is flashed to the Android `boot` partition and normally remains unchanged across NixOS updates. The header version matters: this device's bootloader rejects a header v0 image with the device tree appended to the kernel and drops back to fastboot, so the tree goes in its own `--dtb` section.
-- `mkDiskImage` returns the supplied NixOS configuration's repart image. It is flashed to the outer Android `userdata` partition and contains a nested GPT with 15 MiB of padding, a fixed 1 GiB EFI System Partition, and a minimized ext4 NixOS root partition.
+- `mkUbootImage` creates an Android boot-header-v2 image containing compressed U-Boot and the Sweet DTB. It is flashed to the Android `boot` partition and normally remains unchanged across NixOS updates. The DTB is in its own `--dtb` section.
+- `mkDiskImage` returns the supplied NixOS configuration's repart image. It is flashed to the outer Android `userdata` partition and contains a nested GPT with an EFI System Partition and a minimized ext4 NixOS root partition.
 
-U-Boot's preboot environment maps the complete outer `userdata` partition as a block device, which the sm7150-mainline fork already ships in `qcom-phone.env`. It discovers systemd-boot on the nested ESP and starts `nixos-bootstrap.efi`. During first boot, systemd-repart expands the inner root partition and systemd-growfs expands ext4 to the remaining `userdata` capacity.
+U-Boot maps the complete outer `userdata` partition as a block device. It discovers systemd-boot on the nested ESP and starts `nixos-bootstrap.efi`. During first boot, systemd-repart expands the inner root partition and systemd-growfs expands ext4 to the remaining `userdata` capacity.
 
 Subsequent `nixos-rebuild boot` operations install the EFI zboot kernel, initrd, DTB, and generation entries on the ESP. The U-Boot image does not need to be rebuilt or reflashed for ordinary NixOS updates.

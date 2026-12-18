@@ -7,13 +7,13 @@
   ...
 }: let
   # Note: Keep this in sync with the Makefile in the pinned
-  # https://github.com/sm7150-mainline/linux source.
+  # https://github.com/Kanishka-Developer/linux/tree/sweet-7.3 source.
   kernelVersion = "7.3.0";
 
   # The config sets CONFIG_LOCALVERSION="-sm7150".
   modDirVersion = "${kernelVersion}-sm7150";
 
-  # Kernel source from https://github.com/sm7150-mainline/linux, the tag
+  # Kernel source from https://github.com/Kanishka-Developer/linux/tree/sweet-7.3, the tag
   # postmarketOS builds with the config below.
   kernelSrc = fetchFromGitHub {
     owner = "Kanishka-Developer"; # Fork where sweet works properly
@@ -45,6 +45,15 @@
 
   # Overrides to the postmarketOS SM7150 base configuration.
   configOverrides = {
+    # The Sweet 7.3 SM7150 config fragment requires the QRTR SMD transport
+    # built in to avoid an ADSP/QRTR probe race. The generic postmarketOS
+    # config otherwise leaves qrtr_smd as a module.
+    QRTR = "y";
+    QRTR_SMD = "y";
+    # Keep the audio voltage-averaged macro driver modular, as in the
+    # device-specific SM7150 config fragment.
+    SND_SOC_LPASS_VA_MACRO = "m";
+
     # NixOS firewall support.
     #
     # Enables packet-type matching.

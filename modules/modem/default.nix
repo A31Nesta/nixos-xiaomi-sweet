@@ -1,4 +1,4 @@
-# NixOS module for Qualcomm modem support on POCO X3 NFC.
+# NixOS module for Qualcomm modem support on Redmi Note 10 Pro.
 #
 # This module enables the userspace services required for the QDM5577 modem:
 # - ModemManager: High-level modem management.
@@ -21,7 +21,7 @@ in {
       type = lib.types.bool;
       default = true;
       description = ''
-        Enable Qualcomm modem support for POCO X3 NFC.
+        Enable Qualcomm modem support for Redmi Note 10 Pro.
 
         This sets up the necessary userspace services to manage the QDM5577 modem.
       '';
