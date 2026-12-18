@@ -1,7 +1,8 @@
-# NixOS module for sensor support on the Redmi Note 10 Pro
+# NixOS module for sensor support on the Redmi Note 10 Pro (sweet).
 #
-# The sensors are exposed by the ADSP Sensor Subsystem Controller through
-# `libssc` and the FastRPC device, rather than as kernel-visible IIO devices.
+# SensorPD is part of the ADSP startup protocol, not merely an optional
+# userspace sensor-export feature. It must attach even when iio-sensor-proxy
+# is disabled, otherwise sensor_process stalls during initialization.
 {
   config,
   lib,
@@ -9,68 +10,84 @@
   ...
 }: let
   cfg = config.hardware.xiaomi-sweet.sensors;
+  audioEnabled = config.hardware.xiaomi-sweet.audio.enable;
 
   firmwareDir = "${pkgs.firmware-xiaomi-sweet}/share/qcom/sm7150/Xiaomi/sweet";
+
+  sensorpdReady = pkgs.writeShellScript "hexagonrpcd-sensorspd-ready" ''
+    exec ${pkgs.systemd}/bin/systemd-notify --ready --status="ADSP SensorPD attached"
+  '';
 in {
   options.hardware.xiaomi-sweet.sensors = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
-        Enable accelerometer and proximity sensor support for the Redmi Note 10 Pro
-        through the Qualcomm Sensor Subsystem Controller.
-
-        Off by default: hexagonrpcd cannot write the sensors registry yet,
-        which crashes the ADSP, and audio with it, in a loop.
+        Enable iio-sensor-proxy integration for the Sweet accelerometer and
+        proximity/ambient-light sensors. The ADSP SensorPD service itself is
+        started automatically with audio because the DSP launches sensor_process
+        during initialization, independently of this userspace export option.
       '';
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = config.hardware.xiaomi-sweet.audio.enable;
-        message = ''
-          Redmi Note 10 Pro sensor support requires `hardware.xiaomi-sweet.audio.enable`,
-          which sets up the FastRPC user and device permissions it runs under.
-        '';
-      }
-    ];
+  config = lib.mkMerge [
+    # SensorPD is required for a healthy ADSP even when no desktop component
+    # currently consumes IIO sensors. Order against rootpd's actual attach
+    # notification, not just the rootpd process start.
+    (lib.mkIf audioEnabled {
+      systemd.services.hexagonrpcd-adsp-sensorspd = {
+        description = "Qualcomm ADSP FastRPC server (sensorspd)";
+        wantedBy = ["multi-user.target"];
+        requires = ["hexagonrpcd-adsp-rootpd.service"];
+        bindsTo = ["hexagonrpcd-adsp-rootpd.service"];
+        after = ["hexagonrpcd-adsp-rootpd.service"];
+        partOf = ["hexagonrpcd-adsp-rootpd.service"];
+        unitConfig.ConditionPathExists = "/dev/fastrpc-adsp";
 
-    systemd.services.hexagonrpcd-adsp-sensorspd = {
-      description = "Qualcomm ADSP FastRPC server (sensorspd)";
-      wantedBy = ["multi-user.target"];
-      after = ["local-fs.target"];
-      unitConfig.ConditionPathExists = "/dev/fastrpc-adsp";
-
-      serviceConfig = {
-        ExecStart = "${pkgs.hexagonrpc}/bin/hexagonrpcd -f /dev/fastrpc-adsp -d adsp -s -R ${firmwareDir}";
-        Restart = "always";
-        RestartSec = "3";
-        User = "fastrpc";
-        Group = "fastrpc";
+        serviceConfig = {
+          Type = "notify";
+          NotifyAccess = "all";
+          TimeoutStartSec = "120";
+          StateDirectory = "hexagonrpcd-adsp-sensors";
+          StateDirectoryMode = "0750";
+          ExecStart = "${pkgs.hexagonrpc}/bin/hexagonrpcd -f /dev/fastrpc-adsp -d adsp -s -p ${sensorpdReady} -R ${firmwareDir} -O /var/lib/hexagonrpcd-adsp-sensors";
+          Restart = "always";
+          RestartSec = "3";
+          User = "fastrpc";
+          Group = "fastrpc";
+        };
       };
-    };
+    })
 
-    # Run `iio-sensor-proxy` with its stock SSC backend.
-    hardware.sensor.iio.enable = true;
+    # This option controls IIO discovery/export only. It must not control
+    # whether the ADSP SensorPD is attached.
+    (lib.mkIf cfg.enable {
+      assertions = [
+        {
+          assertion = audioEnabled;
+          message = ''
+            Redmi Note 10 Pro sensor export requires
+            hardware.xiaomi-sweet.audio.enable.
+          '';
+        }
+      ];
 
-    # If the proxy starts before the ADSP has registered its sensor service, it
-    # exits successfully without exposing sensors. Retry until discovery works.
-    systemd.services.iio-sensor-proxy = {
-      after = ["hexagonrpcd-adsp-sensorspd.service"];
-      unitConfig.StartLimitIntervalSec = 0;
+      hardware.sensor.iio.enable = true;
 
-      serviceConfig = {
-        Restart = "always";
-        RestartSec = "5";
+      systemd.services.iio-sensor-proxy = {
+        requires = ["hexagonrpcd-adsp-sensorspd.service"];
+        after = ["hexagonrpcd-adsp-sensorspd.service"];
+        unitConfig.StartLimitIntervalSec = 0;
+        serviceConfig = {
+          Restart = "always";
+          RestartSec = "5";
+        };
       };
-    };
 
-    # Enable the SSC accelerometer and proximity backends.
-    # The mount matrix comes from the Fairphone 5 port and is unverified.
-    services.udev.extraRules = ''
-      SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity"
-    '';
-  };
+      services.udev.extraRules = ''
+        SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity"
+      '';
+    })
+  ];
 }
