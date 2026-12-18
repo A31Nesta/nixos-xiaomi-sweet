@@ -27,7 +27,7 @@ diff --git a/drivers/base/power/clock_ops.c b/drivers/base/power/clock_ops.c
 +	return ret;
  }
  
-@@ -508,25 +509,40 @@ int pm_clk_resume(struct device *dev)
+@@ -508,24 +510,39 @@ int pm_clk_resume(struct device *dev)
  int pm_clk_resume(struct device *dev)
  {
  	struct pm_subsys_data *psd = dev_to_psd(dev);
