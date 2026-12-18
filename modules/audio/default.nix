@@ -1,11 +1,10 @@
-# NixOS module for audio support on the POCO X3 NFC.
+# NixOS module for audio support on the Xiaomi Redmi Note 10 Pro (sweet).
 #
-# This module enables playback through the Qualcomm SM7150 audio subsystem
-# (speaker only, the UCM profile has no capture devices yet).
+# This module enables playback through the Qualcomm SM7150 audio subsystem.
 # It configures:
 # - FastRPC access to the audio DSP firmware files.
 # - PipeWire and WirePlumber with Qualcomm-specific settings.
-# - POCO X3 NFC ALSA UCM2 profiles.
+# - Sweet-specific ALSA UCM2 profiles.
 {
   config,
   lib,
@@ -13,19 +12,27 @@
   ...
 }: let
   cfg = config.hardware.xiaomi-sweet.audio;
-
   ucm = "${pkgs.alsa-ucm-conf-xiaomi-sweet}/share/alsa/ucm2";
 
-  # HexagonFS tree served to the DSPs.
+  # HexagonFS tree served to the ADSP.
   firmwareDir = "${pkgs.firmware-xiaomi-sweet}/share/qcom/sm7150/Xiaomi/sweet";
+
+  # hexagonrpcd starts -p clients only after INIT_ATTACH has succeeded.
+  # Use that callback as the systemd readiness signal so sensorspd cannot race
+  # rootpd and attach to the ADSP first (see sm7150-mainline/linux#65).
+  rootpdReady = pkgs.writeShellScript "hexagonrpcd-rootpd-ready" ''
+    exec ${pkgs.systemd}/bin/systemd-notify --ready --status="ADSP rootpd attached"
+  '';
 
   hexagonrpcd = args: {
     wantedBy = ["multi-user.target"];
     after = ["local-fs.target"];
 
     serviceConfig = {
+      Type = "notify";
+      NotifyAccess = "all";
+      TimeoutStartSec = "120";
       ExecStart = "${pkgs.hexagonrpc}/bin/hexagonrpcd ${args} -R ${firmwareDir}";
-      # The server exits cleanly when the ADSP crashes.
       Restart = "always";
       RestartSec = "3";
       User = "fastrpc";
@@ -38,24 +45,23 @@ in {
       type = lib.types.bool;
       default = true;
       description = ''
-        Enable audio support for the POCO X3 NFC.
+        Enable audio support for the Xiaomi Redmi Note 10 Pro.
 
-        This configures the FastRPC service, PipeWire, WirePlumber, and the
-        device-specific ALSA UCM profiles required for playback.
+        This configures the ADSP root protection domain, PipeWire, WirePlumber,
+        and the device-specific ALSA UCM profiles required for playback.
       '';
     };
   };
 
   config = lib.mkIf cfg.enable {
-    # Serve the ADSP root protection domain (audio calibration data).
+    # Serve the ADSP root protection domain (audio calibration and DSP files).
+    # systemd waits for INIT_ATTACH to succeed before considering this unit ready.
     systemd.services.hexagonrpcd-adsp-rootpd =
-      hexagonrpcd "-f /dev/fastrpc-adsp -d adsp"
+      hexagonrpcd "-f /dev/fastrpc-adsp -d adsp -p ${rootpdReady}"
       // {
         description = "Qualcomm ADSP FastRPC server (rootpd)";
         unitConfig.ConditionPathExists = "/dev/fastrpc-adsp";
       };
-
-    # The sensors protection domain is served by the sensors module.
 
     users = {
       groups.fastrpc = {};
@@ -74,15 +80,13 @@ in {
     security.rtkit.enable = true;
     services.pipewire = {
       enable = true;
-
       alsa.enable = true;
       alsa.support32Bit = true;
       pulse.enable = true;
-
       wireplumber.configPackages = [pkgs.wireplumber-config-xiaomi-sweet];
     };
 
-    # Point both audio user services at the POCO X3 NFC UCM2 profile tree.
+    # Point both audio user services at the Sweet UCM2 profile tree.
     systemd.user.services.pipewire.environment.ALSA_CONFIG_UCM2 = ucm;
     systemd.user.services.wireplumber.environment.ALSA_CONFIG_UCM2 = ucm;
   };
