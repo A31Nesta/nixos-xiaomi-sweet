@@ -30,6 +30,10 @@ stdenvNoCC.mkDerivation {
     install -Dm644 ${./sweet/Redmi-Note-10-Pro.conf} \
       "$out/share/alsa/ucm2/conf.d/sm8250/Redmi Note 10 Pro.conf"
 
+    # alsa-lib also resolves the card through its long-name identifier.
+    ln -s "Redmi Note 10 Pro.conf" \
+      "$out/share/alsa/ucm2/conf.d/sm8250/xiaomi-XiaomiRedmiNote10Pro.conf"
+
     runHook postInstall
   '';
 

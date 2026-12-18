@@ -2,17 +2,15 @@
 
 This repository ports NixOS to the Xiaomi Redmi Note 10 Pro (codename `sweet`).
 
-> [!NOTE]  
-> This is a fork of https://github.com/schphe/nixos-xiaomi-surya
->
-> This readme is only somewhat modified :^)
+> [!NOTE]
+> This port targets vanilla NixOS on the Redmi Note 10 Pro 4G (`sweet`).
 
-The device uses a Qualcomm SM7150 SoC (Snapdragon 732G). The port builds on the work of the [sm7150-mainline](https://github.com/sm7150-mainline) project and the postmarketOS community, who maintain the mainline kernel fork, the U-Boot port, and the firmware and ALSA UCM trees this repository consumes. For the state of the underlying hardware support, see the [POCO X3 NFC page](<https://wiki.postmarketos.org/wiki/Xiaomi_POCO_X3_NFC_(xiaomi-surya)>) in the postmarketOS Wiki.
+The device uses a Qualcomm SM7150 SoC (Snapdragon 732G). The port builds on the work of the [sm7150-mainline](https://github.com/sm7150-mainline) project and the postmarketOS community, who maintain the mainline kernel fork, the U-Boot port, and the firmware and ALSA UCM trees this repository consumes. The kernel, firmware, and device-tree configuration are pinned in this flake; the port targets the `sweet-7.3` kernel branch.
 
 It is adapted from [gian-reto/nixos-fairphone-fp5](https://github.com/gian-reto/nixos-fairphone-fp5), which does the same for the Fairphone 5, and keeps that project's boot architecture and module layout.
 
 <div align="center">
-   <img src="./.docs/plasma-mobile.png" alt="App launcher, file manager, settings and system information on the POCO X3 NFC running NixOS with Plasma Mobile" width="800" vspace="10" />
+   <img src="./.docs/plasma-mobile.png" alt="App launcher, file manager, settings and system information on a Redmi Note 10 Pro running NixOS with Plasma Mobile" width="800" vspace="10" />
 </div>
 
 ## Current Status
@@ -21,7 +19,7 @@ It is adapted from [gian-reto/nixos-fairphone-fp5](https://github.com/gian-reto/
 
 ### Supported Hardware
 
-- Audio: Speaker works (no microphone, earpiece or headset profile yet)
+- Audio: the kernel-matched UCM profile configures stereo speaker playback and the internal microphone; NixOS hardware validation is pending
 - Battery: Works (capacity from the downstream OCV tables, status from the charger)
 - Bluetooth: Firmware loads (pairing untested)
 - Camera: Not supported (no sensor drivers)
@@ -30,11 +28,11 @@ It is adapted from [gian-reto/nixos-fairphone-fp5](https://github.com/gian-reto/
 - GPU: Works
 - Haptics: Works
 - Screen: Works
-- Sensors: Disabled by default (hexagonrpcd cannot write the sensors registry, which crashes the ADSP)
+- Sensors: ADSP RootPD and SensorPD are started by default with a writable persistent registry; IIO sensor exposure remains opt-in
 - Touchscreen: Works
 - Wi-Fi: Works
 
-Untested: calls, SMS, mobile data, GPS, NFC, SD card, USB OTG, suspend and the flashlight.
+Untested: calls, SMS, mobile data, GPS, NFC, SD card, USB OTG, suspend and the flashlight. The ADSP service and sensor-registry changes in this branch still need on-device verification.
 
 Note: Hardware was tested with Plasma Mobile. The minimal image boots to a console without a desktop.
 
@@ -45,8 +43,7 @@ Note: Hardware was tested with Plasma Mobile. The minimal image boots to a conso
 
 **Prerequisites:**
 
-- A POCO X3 NFC with an unlocked bootloader (through Xiaomi's Mi Unlock process).
-- Knowledge of which display panel the device has, `huaxing` or `tianma`. The device tree has to match, or the screen stays dark. It cannot be detected from Linux; see [Know your display panel](<https://wiki.postmarketos.org/wiki/Xiaomi_POCO_X3_NFC_(xiaomi-surya)#Know_your_display_panel>) in the postmarketOS Wiki for how to read it from Android.
+- A Xiaomi Redmi Note 10 Pro 4G (`sweet`) with an unlocked bootloader.
 - An `aarch64-linux` NixOS host to build the images. Other distributions with Nix installed may also work, but have not been tested. Alternatively, use a remote builder from any Nix-enabled system.
 
 **Optional: Set up a Remote Builder**
@@ -65,7 +62,7 @@ If you can connect, you're ready to use the remote builder to build your images.
 
 ### Add the Module to Your NixOS Configuration
 
-The example configuration in this repository is only a starting point. To run your own configuration, add the POCO X3 NFC module to it and expose the two image artifacts for the initial flash:
+The example configuration in this repository is only a starting point. To run your own configuration, import the Sweet NixOS module and expose the two image artifacts for the initial flash:
 
 ```nix
 {
@@ -114,18 +111,18 @@ The example configuration in this repository is only a starting point. To run yo
 1. Build both images from the configuration shown above:
 
    ```sh
-   nix build .#packages.aarch64-linux.uboot-image --out-link result-uboot
-   nix build .#packages.aarch64-linux.disk-image --out-link result-disk
+   nix build .#packages.aarch64-linux.uboot-image-sweet --out-link result-uboot
+   nix build .#packages.aarch64-linux.disk-image-sweet --out-link result-disk
    ```
 
    To delegate the builds to nixbuild.net, run:
 
    ```sh
-   nix build .#packages.aarch64-linux.uboot-image --out-link result-uboot --max-jobs 0 --builders "ssh://eu.nixbuild.net aarch64-linux - 100 1 big-parallel,benchmark" --option builders-use-substitutes true
-   nix build .#packages.aarch64-linux.disk-image --out-link result-disk --max-jobs 0 --builders "ssh://eu.nixbuild.net aarch64-linux - 100 1 big-parallel,benchmark" --option builders-use-substitutes true
+   nix build .#packages.aarch64-linux.uboot-image-sweet --out-link result-uboot --max-jobs 0 --builders "ssh://eu.nixbuild.net aarch64-linux - 100 1 big-parallel,benchmark" --option builders-use-substitutes true
+   nix build .#packages.aarch64-linux.disk-image-sweet --out-link result-disk --max-jobs 0 --builders "ssh://eu.nixbuild.net aarch64-linux - 100 1 big-parallel,benchmark" --option builders-use-substitutes true
    ```
 
-   To try the example configuration from this repository instead, build `.#uboot-image-huaxing` and `.#disk-image-huaxing` (or the `-tianma` variants) in a checkout of it.
+   The flake's example configuration targets `sweet` directly; no panel selection is required.
 
 2. Turn off the phone, then hold Volume Down and Power until the fastboot screen appears.
 3. Connect the phone to the build host over USB.
@@ -156,27 +153,28 @@ The first boot may take a while while the root filesystem expands to the availab
 > [!CAUTION]
 > Reinstalling Android erases NixOS and everything in `userdata`. It cannot recover previous Android user data.
 
-Flash a stock MIUI or LineageOS image for `surya` with fastboot, following that image's own instructions.
+Flash a stock MIUI or LineageOS image for `sweet` with fastboot, following that image's own instructions.
 
 ## Advanced Usage
 
-In some advanced use cases, you might want to change the process of building the images, or do other customizations. In that case, you can use the `xiaomi-surya` overlay provided by this flake directly, which allows you to use the included packages in the way you want.
+In some advanced use cases, you might want to change the process of building the images or customize the packages. You can use the `xiaomi-sweet` overlay provided by this flake directly.
 
 ```nix
 {
-  inputs.nixos-xiaomi-surya.url = "github:schphe/nixos-xiaomi-surya";
+  inputs.nixos-xiaomi-sweet.url = "github:a31nesta/nixos-xiaomi-sweet";
 
-  outputs = { nixpkgs, nixos-xiaomi-surya, ... }: {
-    nixosConfigurations.my-poco = nixpkgs.lib.nixosSystem {
+  outputs = { nixpkgs, nixos-xiaomi-sweet, ... }: {
+    nixosConfigurations.my-sweet = nixpkgs.lib.nixosSystem {
       system = "aarch64-linux";
       modules = [
         {
-          nixpkgs.overlays = [ nixos-xiaomi-surya.overlays.default ];
+          nixpkgs.overlays = [ nixos-xiaomi-sweet.overlays.default ];
 
-          # Now you have access to all POCO X3 NFC packages:
-          # pkgs.kernel-xiaomi-surya
-          # pkgs.firmware-xiaomi-surya
-          # pkgs.uboot-xiaomi-surya
+          # Sweet-specific packages are available, including:
+          # pkgs.kernel-xiaomi-sweet
+          # pkgs.firmware-xiaomi-sweet
+          # pkgs.uboot-xiaomi-sweet
+          # pkgs.hexagonrpc-xiaomi-sweet
           # pkgs.tqftpserv (1.2), pkgs.swclock-offset
         }
         # Your custom configuration...
@@ -188,12 +186,12 @@ In some advanced use cases, you might want to change the process of building the
 
 ## Development & Contribution
 
-This flake outputs the `uboot-image-<panel>` and `disk-image-<panel>` packages for both panels, built from the example host configuration in `./hosts/minimal`. These can be built and flashed as described above. The example user is called "schphe", and the password is "1234".
+This flake outputs `uboot-image-sweet` and `disk-image-sweet`, built from `./hosts/minimal`. These can be built and flashed as described above. The example user is `a31nesta`; the initial password is `1234` (change it after first boot).
 
 Once the device boots and is reachable over SSH, userspace changes do not need reflashing:
 
 ```sh
-nixos-rebuild switch --flake .#huaxing --target-host schphe@<address> --sudo
+nixos-rebuild switch --flake .#sweet --target-host a31nesta@<address> --sudo
 ```
 
 The kernel, its command line, the initrd, and the device tree are part of each generation's systemd-boot entry, so `nixos-rebuild boot` and a reboot apply them too. Only U-Boot changes require flashing the `boot` partition again.

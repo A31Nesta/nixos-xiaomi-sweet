@@ -9,7 +9,7 @@ in
   (buildUBoot {
     version = "2025-12-02";
 
-    # Same sm7150-mainline U-Boot fork used by the Surya port.
+    # SM7150 U-Boot fork with the Qualcomm phone boot environment and Sweet DTB.
     src = fetchFromGitHub {
       owner = "sm7150-mainline";
       repo = "u-boot";
