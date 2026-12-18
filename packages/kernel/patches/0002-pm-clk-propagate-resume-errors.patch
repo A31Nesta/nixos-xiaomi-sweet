@@ -1,7 +1,7 @@
 diff --git a/drivers/base/power/clock_ops.c b/drivers/base/power/clock_ops.c
 --- a/drivers/base/power/clock_ops.c
 +++ b/drivers/base/power/clock_ops.c
-@@ -147,22 +147,23 @@ static inline void __pm_clk_enable(struct device *dev, struct pm_clock_entry *ce)
+@@ -147,21 +147,23 @@ static inline void __pm_clk_enable(struct device *dev, struct pm_clock_entry *ce)
 -static inline void __pm_clk_enable(struct device *dev, struct pm_clock_entry *ce)
 +static inline int __pm_clk_enable(struct device *dev, struct pm_clock_entry *ce)
  {
@@ -27,7 +27,7 @@ diff --git a/drivers/base/power/clock_ops.c b/drivers/base/power/clock_ops.c
 +	return ret;
  }
  
-@@ -508,24 +509,35 @@ int pm_clk_resume(struct device *dev)
+@@ -508,25 +509,40 @@ int pm_clk_resume(struct device *dev)
  int pm_clk_resume(struct device *dev)
  {
  	struct pm_subsys_data *psd = dev_to_psd(dev);
