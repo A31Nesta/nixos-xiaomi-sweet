@@ -21,3 +21,12 @@ systemd After= ordering alone does not ensure the attach ioctl completed.
 
 Only the sensor-related patches (0001-0006) are included. The Surya repository's
 later audio-call patches are not needed for this initialization fix.
+
+## Provenance and license
+
+The six patch files are carried from the Surya port's
+`packages/hexagonrpcd` patch series. That repository's
+`NOTICE.md` classifies its hexagonrpc patches as GPL-3.0-or-later.
+The patch files remain separate and unmodified so their provenance and
+licensing can be audited. The daemon source remains the upstream
+z3ntu/hexagonrpc revision identified above.
