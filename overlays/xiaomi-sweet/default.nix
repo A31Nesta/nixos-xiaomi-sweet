@@ -12,6 +12,22 @@ final: prev: {
   firmware-xiaomi-sweet =
     final.callPackage ../../packages/firmware {};
 
+  # Sweet needs a writable copy-up overlay for SensorPD's registry. This is
+  # generic HexagonRPC support (fwrite/fsync/remove/rename and -O), not a
+  # Surya device patch. Pin the reviewed PR commit rather than a moving branch.
+  #
+  # The upstream v0.5.0 tag predates the current apps_std method definitions,
+  # so use the PR's complete source tree. Its author reports real SensorPD
+  # registry writes and passing overlay tests on an SM8750 device; Sweet
+  # hardware validation is still required.
+  hexagonrpc = prev.hexagonrpc.overrideAttrs (_old: {
+    src = builtins.fetchGit {
+      url = "https://github.com/xiaquwan1001/hexagonrpc.git";
+      ref = "writable-overlay";
+      rev = "a23886a1e4b5b62de30b20cf78740af99e360c67";
+    };
+  });
+
   # Custom SM7150 kernel package.
   kernel-xiaomi-sweet =
     final.callPackage ../../packages/kernel {};
