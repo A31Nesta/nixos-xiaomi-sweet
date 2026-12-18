@@ -21,7 +21,7 @@ diff --git a/drivers/base/power/clock_ops.c b/drivers/base/power/clock_ops.c
  	if (!ret)
  		ce->status = PCE_STATUS_ENABLED;
  	else
- 		dev_err(dev, "%s: failed to enable clk %p, error %d\\n",
+ 		dev_err(dev, "%s: failed to enable clk %p, error %d\n",
  			__func__, ce->clk, ret);
 +
 +	return ret;
@@ -36,7 +36,7 @@ diff --git a/drivers/base/power/clock_ops.c b/drivers/base/power/clock_ops.c
 -	int ret;
 +	int ret, suspend_ret;
  
- 	dev_dbg(dev, "%s()\\n", __func__);
+ 	dev_dbg(dev, "%s()\n", __func__);
  
  	if (!psd)
  		return 0;
@@ -64,7 +64,7 @@ diff --git a/drivers/base/power/clock_ops.c b/drivers/base/power/clock_ops.c
 +		 */
 +		suspend_ret = pm_clk_suspend(dev);
 +		if (suspend_ret)
-+			dev_warn(dev, "failed to roll back clocks after resume error: %d\\n",
++			dev_warn(dev, "failed to roll back clocks after resume error: %d\n",
 +				 suspend_ret);
 +	}
 +
