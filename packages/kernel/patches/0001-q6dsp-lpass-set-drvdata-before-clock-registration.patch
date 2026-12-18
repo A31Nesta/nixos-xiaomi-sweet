@@ -1,7 +1,7 @@
 diff --git a/sound/soc/qcom/qdsp6/q6dsp-lpass-clocks.c b/sound/soc/qcom/qdsp6/q6dsp-lpass-clocks.c
 --- a/sound/soc/qcom/qdsp6/q6dsp-lpass-clocks.c
 +++ b/sound/soc/qcom/qdsp6/q6dsp-lpass-clocks.c
-@@ -144,5 +144,8 @@ int q6dsp_clock_dev_probe(struct platform_device *pdev)
+@@ -145,5 +145,8 @@ int q6dsp_clock_dev_probe(struct platform_device *pdev)
  	cc->desc = desc;
  	cc->dev = dev;
  	q6dsp_clks = desc->clks;
